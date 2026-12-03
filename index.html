@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mystery Rules Puzzles</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="theme-color" content="#2b4c7e">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mute:#777;--line:#c9c4b8;--thick:#333;--sel:#dbe9ff;--given:#ece8de;--bad:#e5484d;--badbg:#ffdadb;--ok:#2e9e5b;--btn:#2b4c7e;--btnink:#fff;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -21,7 +26,8 @@ p.sub{color:var(--mute);margin:0 0 12px;font-size:.9rem}
 .t.g{font-weight:700}.t.bad{fill:var(--bad)}
 .thick{stroke:var(--thick);stroke-width:.07;stroke-linecap:round;pointer-events:none}
 .lab{fill:var(--btn);text-anchor:middle;dominant-baseline:central;pointer-events:none;font-family:system-ui,sans-serif;font-weight:700}
-.lab.bad{fill:var(--bad)}
+.lab{paint-order:stroke;stroke-linejoin:round}
+.lab.bad{fill:var(--bad);stroke:var(--card);stroke-width:.1px}
 #pad{display:flex;gap:6px;margin-bottom:12px}
 #pad button{flex:1}
 button{font:inherit;border:0;border-radius:8px;padding:10px 0;background:var(--btn);color:var(--btnink);cursor:pointer}
@@ -31,18 +37,20 @@ button.alt{background:var(--card);color:var(--ink);border:1px solid var(--line);
 #rules{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin-top:12px;font-size:.92rem}
 #rules[hidden]{display:none}
 
-.gd{stroke:var(--line);stroke-width:.04;stroke-dasharray:.08 .08;pointer-events:none}
-.ln{stroke:transparent;stroke-width:.14;stroke-linecap:round;pointer-events:none}
+.gd{stroke:var(--line);stroke-width:calc(.04px*var(--z,1));stroke-dasharray:.08 .08;pointer-events:none}
+.ln{stroke:transparent;stroke-width:calc(.14px*var(--z,1));stroke-linecap:round;pointer-events:none}
 .ln.on{stroke:var(--ink)}.ln.on.bad{stroke:var(--bad)}
-.fix{stroke:var(--ink);stroke-width:.14;stroke-linecap:round;pointer-events:none}
-.hit{stroke:transparent;stroke-width:.5;cursor:pointer}
+.fix{stroke:var(--ink);stroke-width:calc(.14px*var(--z,1));stroke-linecap:round;pointer-events:none}
+.hit{stroke:transparent;stroke-width:calc(.5px*var(--z,1));cursor:pointer}
 .xm{fill:var(--mute);font-size:.35px;text-anchor:middle;dominant-baseline:central;pointer-events:none;font-family:system-ui,sans-serif}
 .vt{fill:var(--mute);pointer-events:none}
-.vd{fill:none;stroke:var(--bad);stroke-width:.07;pointer-events:none}
+.vd{fill:none;stroke:var(--bad);stroke-width:calc(.07px*var(--z,1));pointer-events:none}
 .cl{fill:var(--card);stroke:var(--line);stroke-width:.03;cursor:pointer}
 .cl.on{fill:var(--ink)}.cl.bad{stroke:var(--bad);stroke-width:.09}.cl.on.bad{fill:var(--bad)}
 .dot{fill:var(--mute);pointer-events:none}
-.lab.inv{fill:var(--card)}
+.lab.inv{fill:var(--card);stroke:var(--ink);stroke-width:.1px}
+.lab.inv.bad{fill:var(--bad);stroke:var(--card);stroke-width:.1px}
+button[hidden]{display:none}
 #pad:empty{display:none}
 .seg{display:flex;justify-content:center;margin:0 0 10px}
 .seg button{border-radius:0;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;margin-left:-1px;font-size:.9rem}
@@ -59,14 +67,26 @@ button.alt{background:var(--card);color:var(--ink);border:1px solid var(--line);
 <div id="pad"></div>
 <div id="msg"></div>
 <div class="row">
-<button class="alt" id="new">New puzzle</button>
+<button class="alt" id="new" hidden>New puzzle</button>
+<button class="alt" id="restart">Restart</button>
 <button class="alt" id="peek">Reveal rules</button>
 <button class="alt" id="solve">Show solution</button>
 </div>
 <div id="rules" hidden></div>
 </main>
 <script>
-let active=null;
+let active=null,solvedLatch=false;
+function refreshButtons(){
+  document.getElementById('new').hidden=!solvedLatch;
+  ['peek','solve','restart'].forEach(id=>document.getElementById(id).hidden=solvedLatch);
+}
+function markSolved(){
+  if(solvedLatch)return;
+  solvedLatch=true;
+  document.getElementById('rules').hidden=false;
+  document.getElementById('peek').textContent='Hide rules';
+  refreshButtons();
+}
 
 const Digits=(()=>{
 const NS='http://www.w3.org/2000/svg';
@@ -83,7 +103,7 @@ const RULES={
  ring:()=>'Equal digits can’t be exactly two steps apart.',
  king:h=>h?'Equal digits can’t be in touching cells.':'Equal digits can’t touch, even diagonally.',
  consec:()=>'Touching cells (sharing an edge) can’t differ by exactly 1.',
- parity:()=>'Cells sharing an edge must have different parity (odd/even).'
+ close:()=>'Touching cells (sharing an edge) can’t differ by more than 1.'
 };
 
 function mkShape(){
@@ -136,7 +156,7 @@ function makeRegions(S){
 let S,T,nb,P,cur,sel=-1,els=[],cons=[],consOf=[],saved=null;
 function buildNb(ids,reg){
   nb=Array.from({length:T},()=>new Map());
-  const add=(a,b,k)=>{if(a===b)return;const m=nb[a];if(!m.has(b))m.set(b,{s:0,c:0,p:0});m.get(b)[k]=1};
+  const add=(a,b,k)=>{if(a===b)return;const m=nb[a];if(!m.has(b))m.set(b,{s:0,c:0,d:0});m.get(b)[k]=1};
   const grp=f=>{for(let a=0;a<T;a++)for(let b=0;b<T;b++)if(f(S.cells[a],S.cells[b],a,b))add(a,b,'s')};
   for(const id of ids){
     if(id==='row')grp((A,B)=>A.keys[0]===B.keys[0]);
@@ -150,14 +170,14 @@ function buildNb(ids,reg){
       if(S.hex)grp((A,B,a,b)=>A.adj.includes(b));
       else grp((A,B)=>Math.max(Math.abs(A.r-B.r),Math.abs(A.c-B.c))===1);
     }
-    if(id==='consec'||id==='parity'){
-      const k=id==='consec'?'c':'p';
+    if(id==='consec'||id==='close'){
+      const k=id==='consec'?'c':'d';
       for(let a=0;a<T;a++)for(const b of S.cells[a].adj)add(a,b,k);
     }
   }
   nb=nb.map(m=>[...m].map(([b,e])=>({b,...e})));
 }
-const bad=(v,w,e)=>(e.s&&v===w)||(e.c&&Math.abs(v-w)===1)||(e.p&&(v&1)===(w&1));
+const bad=(v,w,e)=>(e.s&&v===w)||(e.c&&Math.abs(v-w)===1)||(e.d&&Math.abs(v-w)>1);
 function cands(g,i){const r=[];for(let v=1;v<=S.D;v++){let ok=true;for(const e of nb[i]){const w=g[e.b];if(w&&bad(v,w,e)){ok=false;break}}
   if(ok&&consOf[i]){g[i]=v;for(const k of consOf[i]){const c=cons[k];if(c.on&&!okC(c,g)){ok=false;break}}g[i]=0}
   if(ok)r.push(v)}return r}
@@ -233,14 +253,26 @@ function search(g,limit,rand,budget){
   })();
   return{count,sol,over:nodes>budget};
 }
+// 'close' is incompatible with 'consec' (which forbids exactly the differences 'close' allows),
+// and with rules that make the grid unsatisfiable (king, box, or two line-uniqueness rules).
+function clash(id,ids){
+  const bad=(a,b)=>a==='close'&&['consec','king','box'].includes(b);
+  if(ids.some(o=>bad(id,o)||bad(o,id)))return true;
+  if(id==='close'||ids.includes('close')){
+    const ln=['row','col','slant'];
+    if(ids.concat(id).filter(x=>ln.includes(x)).length>1)return true;
+  }
+  return false;
+}
 function generate(){
   let best=null;
-  for(let t=0;t<40;t++){
+  for(let t=0;t<40||(!best&&t<400);t++){
     S=mkShape();T=S.cells.length;addEdges(S);
     const reg=makeRegions(S);
-    const avail=['row','col','box','king','consec','parity'].concat(S.hex?['slant','ring']:['knight'],(!S.hex&&S.W===S.H)?['diag']:[]);
+    const avail=['row','col','box','king','consec','close'].concat(S.hex?['slant','ring']:['knight'],(!S.hex&&S.W===S.H)?['diag']:[]);
     const specs=pickSpecs();
-    const ids=shuffle(avail).slice(0,(specs.length?1:2)+(Math.random()*3|0));
+    const want=(specs.length?1:2)+(Math.random()*3|0),ids=[];
+    for(const id of shuffle(avail)){if(ids.length>=want)break;if(!clash(id,ids))ids.push(id)}
     buildNb(ids,reg);
     cons=[];consOf=[];
     const full=search(Array(T).fill(0),1,true,20000).sol;
@@ -310,7 +342,9 @@ function update(){
   });
   let cbad=false;
   cons.forEach(c=>{if(!c.on||!c.el)return;const b=!okC(c,cur);if(b)cbad=true;c.el.setAttribute('class','lab'+(b?' bad':''))});
-  msg.textContent=cur.every(Boolean)&&!bs.size&&!cbad?'Solved! 🎉':'';
+  const ok=cur.every(Boolean)&&!bs.size&&!cbad;
+  msg.textContent=ok?'Solved! 🎉':'';
+  if(ok&&!saved)markSolved();
 }
 function setVal(v){if(sel<0||P.given[sel])return;cur[sel]=v;update()}
 function start(){
@@ -332,6 +366,11 @@ document.getElementById('solve').onclick=()=>{
   else{saved=cur.slice();cur=P.sol.slice();sel=-1;b.textContent='Hide solution'}
   update();
 };
+document.getElementById('restart').onclick=()=>{
+  cur=P.given.slice();sel=-1;saved=null;
+  document.getElementById('solve').textContent='Show solution';
+  update();
+};
 }
 document.addEventListener('keydown',e=>{if(active!=='digits')return;
   if(e.key>='1'&&e.key<='9'&&+e.key<=S.D)setVal(+e.key);
@@ -349,12 +388,63 @@ document.addEventListener('keydown',e=>{if(active!=='digits')return;
 return{start,bind};
 })();
 const Edges=(()=>{
-const NS='http://www.w3.org/2000/svg';
+const NS='http://www.w3.org/2000/svg',S3=Math.sqrt(3);
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const pick=a=>a[Math.random()*a.length|0];
 const dsu=n=>{const p=[...Array(n).keys()],f=x=>p[x]===x?x:(p[x]=f(p[x]));return{f,u:(a,b)=>{p[f(a)]=f(b)}}};
-let M,W,H,K,items,cons,consOf,globals,P,cur,saved=null,els=[];
+let G,T,NV,hex=false,Z=1,K,items,cons,consOf,globals,P,cur,saved=null,els=[];
 
+/* ---------- geometry (shared by square and hexagonal boards) ---------- */
+function buildGeom(cells){
+  const vk=new Map(),verts=[],ek=new Map(),edges=[];
+  const vid=p=>{const k=Math.round(p[0]*1000)+','+Math.round(p[1]*1000);let i=vk.get(k);if(i===undefined){i=verts.length;vk.set(k,i);verts.push({x:p[0],y:p[1],es:[],cells:[]})}return i};
+  cells.forEach((c,ci)=>{
+    const vs=c.poly.map(vid);c.e=[];
+    vs.forEach((a,i)=>{
+      verts[a].cells.push(ci);
+      const b=vs[(i+1)%vs.length],k=a<b?a+'_'+b:b+'_'+a;
+      let e=ek.get(k);
+      if(!e){e={a,b,cells:[],i:-1};ek.set(k,e);edges.push(e)}
+      e.cells.push(ci);c.e.push(e);
+    });
+  });
+  const lo=(u,v)=>{const A=verts[u],B=verts[v];return(Math.round(A.y*1000)-Math.round(B.y*1000))||(Math.round(A.x*1000)-Math.round(B.x*1000))};
+  edges.forEach(e=>{
+    if(lo(e.a,e.b)>0){const t=e.a;e.a=e.b;e.b=t}
+    const A=verts[e.a],B=verts[e.b];
+    e.x1=A.x;e.y1=A.y;e.x2=B.x;e.y2=B.y;
+    e.border=e.cells.length===1;
+    e.c=[e.cells[0],e.cells.length>1?e.cells[1]:-1];
+    A.es.push(e);B.es.push(e);
+  });
+  edges.sort((p,q)=>lo(p.a,q.a)||lo(p.b,q.b));
+  cells.forEach((c,ci)=>{c.adj=[];c.e.forEach(e=>{if(e.cells.length>1)c.adj.push(e.cells[0]===ci?e.cells[1]:e.cells[0])})});
+  return{cells,verts,edges};
+}
+function makeGeom(cellMode){
+  const cells=[];
+  if(hex){
+    const sh=pick(['h3','h4','r5x5','r5x6','r6x6','r4x5']),qr=[];
+    if(sh[0]==='h'){
+      const n=+sh[1];
+      for(let r=-(n-1);r<n;r++)for(let q=-(n-1);q<n;q++)if(Math.abs(q+r)<=n-1)qr.push([q,r]);
+    }else{
+      const[w,h]=sh.slice(1).split('x').map(Number);
+      for(let r=0;r<h;r++)for(let c=0;c<w;c++)qr.push([c-(r>>1),r]);
+    }
+    qr.forEach(([q,r])=>{
+      const x=S3*(q+r/2),y=1.5*r;
+      cells.push({x,y,q,r,poly:[0,1,2,3,4,5].map(i=>{const a=(30+60*i)*Math.PI/180;return[x+Math.cos(a),y+Math.sin(a)]})});
+    });
+    return buildGeom(cells);
+  }
+  const W=pick(cellMode?[5,6,7]:[4,5,6]),H=pick(cellMode?[5,6,7]:[4,5,6]);
+  for(let r=0;r<H;r++)for(let c=0;c<W;c++)
+    cells.push({x:c+.5,y:r+.5,gx:c,gy:r,poly:[[c,r],[c+1,r],[c+1,r+1],[c,r+1]]});
+  const g=buildGeom(cells);g.W=W;g.H=H;return g;
+}
+
+/* ---------- constraint engine ---------- */
 function addC(c){c.on=true;const k=cons.length;cons.push(c);if(c.kind==='global')globals.push(k);else c.items.forEach(i=>consOf[i].push(k))}
 const cnt=(its,t)=>g=>{let on=0,unk=0;for(const i of its){const v=g[i];if(v===1)on++;else if(v<0)unk++}return on>t||on+unk<t};
 const okAt=(g,i)=>{for(const k of consOf[i]){const c=cons[k];if(c.on&&c.viol(g))return false}for(const k of globals){const c=cons[k];if(c.on&&c.viol(g))return false}return true};
@@ -372,16 +462,15 @@ function search(g,limit,rand,budget){
   })(0);
   return{count,sol,over:nodes>budget};
 }
-const nbrs=c=>{const x=c%W,y=c/W|0,o=[];if(x>0)o.push(c-1);if(x<W-1)o.push(c+1);if(y>0)o.push(c-W);if(y<H-1)o.push(c+W);return o};
 function growRegions(){
-  const T=W*H,k=T/K;
+  const k=T/K;
   for(let t=0;t<300;t++){
     const reg=Array(T).fill(-1),sz=Array(k).fill(0);
     shuffle([...Array(T).keys()]).slice(0,k).forEach((c,i)=>{reg[c]=i;sz[i]=1});
     let left=T-k,ok=true;
     while(left>0){
       const o=[];
-      for(let c=0;c<T;c++)if(reg[c]<0)for(const n of nbrs(c)){const g=reg[n];if(g>=0&&sz[g]<K)o.push([c,g])}
+      for(let c=0;c<T;c++)if(reg[c]<0)for(const n of G.cells[c].adj){const g=reg[n];if(g>=0&&sz[g]<K)o.push([c,g])}
       if(!o.length){ok=false;break}
       const[c,g]=pick(o);reg[c]=g;sz[g]++;left--;
     }
@@ -390,34 +479,29 @@ function growRegions(){
   return null;
 }
 
+/* ---------- line-drawing puzzles ---------- */
 function buildEdge(){
   const rule=pick(['loop','loop','loops','regions']);K=0;
-  if(rule==='regions'){const ds=[3,4,5,6,8].filter(k=>W*H%k===0&&W*H/k>=2);if(!ds.length)return null;K=pick(ds)}
-  const all=[],E={},V1=W+1;
-  const mk=(x1,y1,x2,y2,border)=>{const e={x1,y1,x2,y2,border,a:y1*V1+x1,b:y2*V1+x2,i:-1};E[[x1,y1,x2,y2]]=e;all.push(e)};
-  for(let r=0;r<=H;r++)for(let c=0;c<=W;c++){
-    if(c<W)mk(c,r,c+1,r,r===0||r===H);
-    if(r<H)mk(c,r,c,r+1,c===0||c===W);
-  }
-  items=[];all.forEach(e=>{if(!(rule==='regions'&&e.border)){e.i=items.length;items.push(e)}});
+  if(rule==='regions'){const ds=[3,4,5,6,8].filter(k=>T%k===0&&T/k>=2);if(!ds.length)return null;K=pick(ds)}
+  const all=G.edges;NV=G.verts.length;
+  items=[];all.forEach(e=>{e.i=-1;if(!(rule==='regions'&&e.border)){e.i=items.length;items.push(e)}});
   consOf=items.map(()=>[]);cons=[];globals=[];
-  const horiz=e=>e.y1===e.y2;
   let onAll;
   if(rule==='regions'){
     const reg=growRegions();if(!reg)return null;
-    const cell=(c,r)=>c<0||r<0||c>=W||r>=H?-1:reg[r*W+c];
-    onAll=e=>{const[p,q]=horiz(e)?[cell(e.x1,e.y1-1),cell(e.x1,e.y1)]:[cell(e.x1-1,e.y1),cell(e.x1,e.y1)];return p!==q?1:0};
+    const rg=c=>c<0?-1:reg[c];
+    onAll=e=>rg(e.c[0])!==rg(e.c[1])?1:0;
   }else{
     let found=false;
     for(let t=0;t<500&&!found;t++){
-      const ins=Array(W*H).fill(0);
+      const ins=Array(T).fill(0);
       if(rule==='loop'){
-        const n=Math.round(W*H*(.35+Math.random()*.35));ins[Math.random()*W*H|0]=1;let c=1;
-        while(c<n){const o=[];for(let i=0;i<W*H;i++)if(!ins[i]&&nbrs(i).some(j=>ins[j]))o.push(i);const i=pick(o);ins[i]=1;c++}
-      }else for(let i=0;i<W*H;i++)ins[i]=Math.random()<.5?1:0;
-      const side=(c,r)=>c<0||r<0||c>=W||r>=H?0:ins[r*W+c];
-      const on=e=>(horiz(e)?side(e.x1,e.y1-1)!==side(e.x1,e.y1):side(e.x1-1,e.y1)!==side(e.x1,e.y1))?1:0;
-      const deg=Array(V1*(H+1)).fill(0),D=dsu(deg.length);let n=0;
+        const n=Math.round(T*(.35+Math.random()*.35));ins[Math.random()*T|0]=1;let c=1;
+        while(c<n){const o=[];for(let i=0;i<T;i++)if(!ins[i]&&G.cells[i].adj.some(j=>ins[j]))o.push(i);const i=pick(o);ins[i]=1;c++}
+      }else for(let i=0;i<T;i++)ins[i]=Math.random()<.5?1:0;
+      const side=c=>c<0?0:ins[c];
+      const on=e=>side(e.c[0])!==side(e.c[1])?1:0;
+      const deg=Array(NV).fill(0),D=dsu(NV);let n=0;
       all.forEach(e=>{if(on(e)){deg[e.a]++;deg[e.b]++;D.u(e.a,e.b);n++}});
       if(deg.some(d=>d!==0&&d!==2))continue;
       if(rule==='loop'&&(!n||new Set(deg.map((d,v)=>d?D.f(v):-1).filter(x=>x>=0)).size!==1))continue;
@@ -427,22 +511,21 @@ function buildEdge(){
   }
   const rules=[];
   const solAll=e=>e.i<0?1:onAll(e);
-  for(let r=0;r<H;r++)for(let c=0;c<W;c++){
-    const es=[E[[c,r,c+1,r]],E[[c,r+1,c+1,r+1]],E[[c,r,c,r+1]],E[[c+1,r,c+1,r+1]]];
-    const t=es.reduce((a,e)=>a+solAll(e),0),fixed=es.filter(e=>e.i<0).length,its=es.filter(e=>e.i>=0).map(e=>e.i);
-    addC({kind:'label',tag:'cell',items:its,viol:cnt(its,t-fixed),lx:c+.5,ly:r+.5,text:t,fs:.45});
-  }
+  G.cells.forEach(c=>{
+    const t=c.e.reduce((a,e)=>a+solAll(e),0),fixed=c.e.filter(e=>e.i<0).length,its=c.e.filter(e=>e.i>=0).map(e=>e.i);
+    addC({kind:'label',tag:'cell',items:its,viol:cnt(its,t-fixed),lx:c.x,ly:c.y,text:t,fs:.45*Z});
+  });
   if(rule!=='regions'){
-    for(let y=0;y<=H;y++)for(let x=0;x<=W;x++){
-      const v=y*V1+x,its=items.filter(e=>e.a===v||e.b===v).map(e=>e.i);
-      addC({kind:'vertex',items:its,vx:x,vy:y,viol:g=>{let on=0,unk=0;for(const i of its){if(g[i]===1)on++;else if(g[i]<0)unk++}return on>2||(unk===0&&on===1)}});
-    }
+    G.verts.forEach(v=>{
+      const its=v.es.filter(e=>e.i>=0).map(e=>e.i);
+      addC({kind:'vertex',items:its,vx:v.x,vy:v.y,viol:g=>{let on=0,unk=0;for(const i of its){if(g[i]===1)on++;else if(g[i]<0)unk++}return on>2||(unk===0&&on===1)}});
+    });
     rules.push('Every line must continue through each point it touches (0 or 2 lines per point).');
   }
   if(rule==='loop'){
     rules.push('All lines together form one single closed loop.');
     addC({kind:'global',viol:g=>{
-      const A=dsu(V1*(H+1)),B=dsu(V1*(H+1)),deg=Array(V1*(H+1)).fill(0);let first=-1;
+      const A=dsu(NV),B=dsu(NV),deg=Array(NV).fill(0);let first=-1;
       items.forEach((e,i)=>{if(g[i]!==0)A.u(e.a,e.b);if(g[i]===1){B.u(e.a,e.b);deg[e.a]++;deg[e.b]++;first=e.a}});
       if(first<0)return g.every(v=>v>=0);
       const ra=A.f(first);
@@ -456,40 +539,40 @@ function buildEdge(){
   if(rule==='regions'){
     rules.push('The border is already drawn. Your lines split the grid into regions of exactly '+K+' cells each.');
     addC({kind:'global',viol:g=>{
-      const A=dsu(W*H),B=dsu(W*H);
-      items.forEach((e,i)=>{const p=horiz(e)?(e.y1-1)*W+e.x1:e.y1*W+e.x1-1,q=e.y1*W+e.x1;if(g[i]!==1)A.u(p,q);if(g[i]===0)B.u(p,q)});
+      const A=dsu(T),B=dsu(T);
+      items.forEach((e,i)=>{const p=e.c[0],q=e.c[1];if(g[i]!==1)A.u(p,q);if(g[i]===0)B.u(p,q)});
       const ca={},cb={};
-      for(let c=0;c<W*H;c++){const a=A.f(c),b=B.f(c);ca[a]=(ca[a]||0)+1;cb[b]=(cb[b]||0)+1}
+      for(let c=0;c<T;c++){const a=A.f(c),b=B.f(c);ca[a]=(ca[a]||0)+1;cb[b]=(cb[b]||0)+1}
       return Object.values(ca).some(n=>n%K)||Object.values(cb).some(n=>n>K);
     }});
   }
   if(rule==='loops')rules.push('Several separate loops are allowed.');
-  rules.push({text:'A number in a cell tells how many of its 4 sides have a line.',tag:'cell'});
-  P={mode:'edge',all,rules};
+  rules.push({text:'A number in a cell tells how many of its '+(hex?6:4)+' sides have a line.',tag:'cell'});
+  P={mode:'edge',rules};
   return true;
 }
 
+/* ---------- cell-shading puzzles ---------- */
 function buildCell(){
-  W=pick([5,6,7]);H=pick([5,6,7]);const T=W*H;K=0;
-  items=[...Array(T)].map((_,i)=>({x:i%W,y:i/W|0}));consOf=items.map(()=>[]);cons=[];globals=[];
+  const C=G.cells;
+  items=C.map(c=>({x:c.x,y:c.y,poly:c.poly}));consOf=items.map(()=>[]);cons=[];globals=[];
   let st=shuffle(['noadj','no2x2','conn']).slice(0,pick([0,1,1,2]));
   if(st.includes('noadj'))st=st.filter(s=>s!=='conn');
-  const kinds=pick([['nb'],['nb'],['rowcol'],['nb','rowcol']]),nbt=pick(['orth','around','self9']);
-  const at=(x,y)=>x<0||y<0||x>=W||y>=H?-1:y*W+x,rules=[];
+  const kinds=pick([['nb'],['nb'],['rowcol'],['nb','rowcol']]),nbt=hex?pick(['orth','self9']):pick(['orth','around','self9']);
+  const W=G.W,H=G.H,at=(x,y)=>x<0||y<0||x>=W||y>=H?-1:y*W+x,rules=[];
   if(st.includes('noadj')){
-    for(let y=0;y<H;y++)for(let x=0;x<W;x++)for(const[a,b]of[[at(x,y),at(x+1,y)],[at(x,y),at(x,y+1)]])
-      if(b>=0)addC({kind:'items',items:[a,b],viol:g=>g[a]===1&&g[b]===1});
+    C.forEach((c,a)=>c.adj.forEach(b=>{if(b>a)addC({kind:'items',items:[a,b],viol:g=>g[a]===1&&g[b]===1})}));
     rules.push('No two shaded cells touch along an edge.');
   }
   if(st.includes('no2x2')){
-    for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){const its=[at(x,y),at(x+1,y),at(x,y+1),at(x+1,y+1)];addC({kind:'items',items:its,viol:g=>its.every(i=>g[i]===1)})}
-    rules.push('No 2×2 block can be entirely shaded.');
+    G.verts.forEach(v=>{if(v.cells.length>=3){const its=v.cells;addC({kind:'items',items:its,viol:g=>its.every(i=>g[i]===1)})}});
+    rules.push(hex?'No three shaded cells can meet at a point.':'No 2×2 block can be entirely shaded.');
   }
   if(st.includes('conn')){
     rules.push('All shaded cells form one connected group (touching along edges).');
     addC({kind:'global',viol:g=>{
       const A=dsu(T);let first=-1;
-      for(let i=0;i<T;i++)if(g[i]!==0){const x=i%W,y=i/W|0;if(x<W-1&&g[i+1]!==0)A.u(i,i+1);if(y<H-1&&g[i+W]!==0)A.u(i,i+W)}
+      for(let i=0;i<T;i++)if(g[i]!==0)for(const j of C[i].adj)if(g[j]!==0)A.u(i,j);
       for(let i=0;i<T;i++)if(g[i]===1){if(first<0)first=A.f(i);else if(A.f(i)!==first)return true}
       return first<0&&g.every(v=>v>=0);
     }});
@@ -499,7 +582,7 @@ function buildCell(){
     for(let t=0;t<200&&!sol;t++){
       const g=Array(T).fill(0),n=Math.round(T*(.3+Math.random()*.2));g[Math.random()*T|0]=1;let c=1,fails=0;
       while(c<n&&fails<60){
-        const o=[];for(let i=0;i<T;i++)if(!g[i]&&nbrs(i).some(j=>g[j]))o.push(i);
+        const o=[];for(let i=0;i<T;i++)if(!g[i]&&C[i].adj.some(j=>g[j]))o.push(i);
         const i=pick(o);g[i]=1;
         if(cons.some(k=>k.kind!=='global'&&k.viol(g))){g[i]=0;fails++}else c++;
       }
@@ -507,25 +590,47 @@ function buildCell(){
     }
   }else sol=search(Array(T).fill(-1),1,true,20000).sol;
   if(!sol)return null;
-  const hood=nbt==='orth'?[[1,0],[-1,0],[0,1],[0,-1]]:[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].concat(nbt==='self9'?[[0,0]]:[]);
-  if(kinds.includes('nb'))for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-    const its=hood.map(([dx,dy])=>at(x+dx,y+dy)).filter(i=>i>=0),t=its.reduce((a,i)=>a+sol[i],0);
-    addC({kind:'label',tag:'nb',cellIdx:at(x,y),items:its,viol:cnt(its,t),lx:x+.5,ly:y+.5,text:t,fs:.5});
-  }
+  const hoodOf=i=>{
+    const c=C[i];
+    if(hex)return nbt==='self9'?[i,...c.adj]:c.adj.slice();
+    const d=nbt==='orth'?[[1,0],[-1,0],[0,1],[0,-1]]:[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]].concat(nbt==='self9'?[[0,0]]:[]);
+    return d.map(([dx,dy])=>at(c.gx+dx,c.gy+dy)).filter(j=>j>=0);
+  };
+  if(kinds.includes('nb'))C.forEach((c,i)=>{
+    const its=hoodOf(i),t=its.reduce((a,j)=>a+sol[j],0);
+    addC({kind:'label',tag:'nb',cellIdx:i,items:its,viol:cnt(its,t),lx:c.x,ly:c.y,text:t,fs:(hex?.5:.5)*Z});
+  });
+  let rcText='Numbers beside the board give the count of shaded cells in that row or column.';
   if(kinds.includes('rowcol')){
-    for(let y=0;y<H;y++){const its=[...Array(W)].map((_,x)=>at(x,y)),t=its.reduce((a,i)=>a+sol[i],0);addC({kind:'label',tag:'rc',side:1,items:its,viol:cnt(its,t),lx:-.5,ly:y+.5,text:t,fs:.42})}
-    for(let x=0;x<W;x++){const its=[...Array(H)].map((_,y)=>at(x,y)),t=its.reduce((a,i)=>a+sol[i],0);addC({kind:'label',tag:'rc',side:1,items:its,viol:cnt(its,t),lx:x+.5,ly:-.5,text:t,fs:.42})}
+    if(!hex){
+      for(let y=0;y<H;y++){const its=[...Array(W)].map((_,x)=>at(x,y)),t=its.reduce((a,i)=>a+sol[i],0);addC({kind:'label',tag:'rc',side:1,items:its,viol:cnt(its,t),lx:-.5,ly:y+.5,text:t,fs:.42})}
+      for(let x=0;x<W;x++){const its=[...Array(H)].map((_,y)=>at(x,y)),t=its.reduce((a,i)=>a+sol[i],0);addC({kind:'label',tag:'rc',side:1,items:its,viol:cnt(its,t),lx:x+.5,ly:-.5,text:t,fs:.42})}
+    }else{
+      const dd=pick([0,1,2]),keyf=[c=>c.r,c=>c.q,c=>-c.q-c.r][dd],step=[[S3,0],[S3/2,1.5],[-S3/2,1.5]][dd],gs={};
+      C.forEach((c,i)=>(gs[keyf(c)]=gs[keyf(c)]||[]).push(i));
+      Object.values(gs).forEach(its=>{
+        its.sort((a,b)=>dd===0?C[a].x-C[b].x:C[a].y-C[b].y);
+        const f=C[its[0]],t=its.reduce((a,i)=>a+sol[i],0);
+        addC({kind:'label',tag:'rc',side:1,items:its,viol:cnt(its,t),lx:f.x-step[0],ly:f.y-step[1],text:t,fs:.5*Z});
+      });
+      rcText='Numbers beside the board give the count of shaded cells on that '+['row','↘ diagonal line','↙ diagonal line'][dd]+'.';
+    }
   }
-  rules.push({text:{orth:'A number counts the shaded cells among the 4 cells touching it by an edge.',around:'A number counts the shaded cells among the 8 cells around it (not itself).',self9:'A number counts the shaded cells among itself and the 8 cells around it.'}[nbt],tag:'nb'});
-  rules.push({text:'Numbers beside the board give the count of shaded cells in that row or column.',tag:'rc'});
+  const nbTxt=hex
+    ?{orth:'A number counts the shaded cells among the 6 cells touching it.',self9:'A number counts the shaded cells among itself and the 6 cells touching it.'}
+    :{orth:'A number counts the shaded cells among the 4 cells touching it by an edge.',around:'A number counts the shaded cells among the 8 cells around it (not itself).',self9:'A number counts the shaded cells among itself and the 8 cells around it.'};
+  rules.push({text:nbTxt[nbt],tag:'nb'});
+  rules.push({text:rcText,tag:'rc'});
   P={mode:'cell',rules};
   return true;
 }
 
 function generate(){
-  for(let t=0;t<200;t++){
-    W=pick([4,5,6]);H=pick([4,5,6]);
-    const ok=Math.random()<.5?buildEdge():buildCell();
+  for(let t=0;t<300;t++){
+    const edgeMode=Math.random()<.5;
+    hex=Math.random()<.4;Z=hex?1.25:1;
+    G=makeGeom(!edgeMode);T=G.cells.length;
+    const ok=edgeMode?buildEdge():buildCell();
     if(!ok)continue;
     const u=search(Array(items.length).fill(-1),2,false,30000);
     if(u.count!==1||u.over)continue;
@@ -540,32 +645,40 @@ function generate(){
   throw new Error('generation failed');
 }
 
+/* ---------- drawing ---------- */
 const svg=document.getElementById('board'),msg=document.getElementById('msg');
 const el=(n,a,p=svg)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
 function draw(){
   svg.innerHTML='';els=[];
-  const side=cons.some(c=>c.on&&c.side),x0=side?-1:-.35,y0=side?-1:-.35;
-  svg.setAttribute('viewBox',`${x0} ${y0} ${W+.7-x0} ${H+.7-y0}`);
+  svg.style.setProperty('--z',Z);
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  const ext=(x,y,r)=>{x0=Math.min(x0,x-r);x1=Math.max(x1,x+r);y0=Math.min(y0,y-r);y1=Math.max(y1,y+r)};
+  G.verts.forEach(v=>ext(v.x,v.y,0));
+  cons.forEach(c=>{if(c.on&&c.side)ext(c.lx,c.ly,.5*Z)});
+  const m=.35*Z;
+  svg.setAttribute('viewBox',`${x0-m} ${y0-m} ${x1-x0+2*m} ${y1-y0+2*m}`);
   if(P.mode==='edge'){
-    P.all.filter(e=>e.i<0).forEach(e=>el('line',{x1:e.x1,y1:e.y1,x2:e.x2,y2:e.y2,class:'fix'}));
+    G.edges.filter(e=>e.i<0).forEach(e=>el('line',{x1:e.x1,y1:e.y1,x2:e.x2,y2:e.y2,class:'fix'}));
     items.forEach((e,i)=>{
       el('line',{x1:e.x1,y1:e.y1,x2:e.x2,y2:e.y2,class:'gd'});
       els[i]={vis:el('line',{x1:e.x1,y1:e.y1,x2:e.x2,y2:e.y2,class:'ln'}),x:el('text',{x:(e.x1+e.x2)/2,y:(e.y1+e.y2)/2,class:'xm'})};
-      els[i].x.textContent='×';
+      els[i].x.textContent='×';els[i].x.style.fontSize=(.35*Z)+'px';
     });
-    for(let y=0;y<=H;y++)for(let x=0;x<=W;x++)el('circle',{cx:x,cy:y,r:.05,class:'vt'});
+    G.verts.forEach(v=>el('circle',{cx:v.x,cy:v.y,r:.05*Z,class:'vt'}));
   }else{
     items.forEach((e,i)=>{
-      const r=el('rect',{x:e.x+.03,y:e.y+.03,width:.94,height:.94,rx:.08,class:'cl'});
-      const d=el('circle',{cx:e.x+.5,cy:e.y+.5,r:.08,class:'dot'});
+      let r;
+      if(hex)r=el('polygon',{points:e.poly.map(p=>[e.x+(p[0]-e.x)*.93,e.y+(p[1]-e.y)*.93].join(',')).join(' '),class:'cl','stroke-linejoin':'round'});
+      else r=el('rect',{x:e.x-.47,y:e.y-.47,width:.94,height:.94,rx:.08,class:'cl'});
+      const d=el('circle',{cx:e.x,cy:e.y,r:.08*Z,class:'dot'});
       els[i]={rect:r,dot:d};
       r.onclick=()=>cycle(i);r.oncontextmenu=ev=>{ev.preventDefault();cross(i)};
     });
   }
   cons.forEach(c=>{
     if(!c.on)return;
-    if(c.kind==='label'){const t=el('text',{x:c.lx,y:c.ly+.03,'font-size':c.fs,class:'lab'});t.textContent=c.text;c.el=t}
-    if(c.kind==='vertex')c.el=el('circle',{cx:c.vx,cy:c.vy,r:.16,class:'vd'});
+    if(c.kind==='label'){const t=el('text',{x:c.lx,y:c.ly+.03*Z,'font-size':c.fs,class:'lab'});t.textContent=c.text;c.el=t}
+    if(c.kind==='vertex')c.el=el('circle',{cx:c.vx,cy:c.vy,r:.16*Z,class:'vd'});
   });
   if(P.mode==='edge')items.forEach((e,i)=>{
     const h=el('line',{x1:e.x1,y1:e.y1,x2:e.x2,y2:e.y2,class:'hit'});
@@ -591,12 +704,16 @@ function update(){
     if(c.kind==='label')c.el.setAttribute('class','lab'+(c.v?' bad':'')+(c.cellIdx!==undefined&&cur[c.cellIdx]===1?' inv':''));
     if(c.kind==='vertex')c.el.style.display=c.v?'':'none';
   });
-  const g=cur.map(v=>v<0?0:v);
-  msg.textContent=cons.every(c=>!c.on||!c.viol(g))?'Solved! 🎉':'';
+  const g=cur.map(v=>v<0?0:v),ok=cons.every(c=>!c.on||!c.viol(g));
+  msg.textContent=ok?'Solved! 🎉':'';
+  if(ok&&!saved&&cur.some(v=>v!==-1))markSolved();
+}
+function resetBoard(){
+  cur=Array(items.length).fill(-1);saved=null;
+  document.getElementById('solve').textContent='Show solution';
 }
 function start(){
-  generate();cur=Array(items.length).fill(-1);saved=null;
-  document.getElementById('solve').textContent='Show solution';
+  generate();resetBoard();
   document.getElementById('sub').textContent=P.mode==='edge'
     ?'Click an edge to draw a line, again to cross it out, again to clear. The rules are hidden: break one and the problem turns red.'
     :'Click a cell to shade it, again to mark it as empty, again to clear. The rules are hidden: break one and the problem turns red.';
@@ -616,6 +733,7 @@ document.getElementById('solve').onclick=()=>{
   else{saved=cur.slice();cur=P.sol.map(v=>v?1:-1);b.textContent='Hide solution'}
   update();
 };
+document.getElementById('restart').onclick=()=>{resetBoard();update()};
 }
 return{start,bind};
 })();
@@ -623,10 +741,10 @@ const pickM=a=>a[Math.random()*a.length|0];
 let choice='random';
 function newPuzzle(){
   const m=choice==='random'?pickM(['digits','edges']):choice;
-  active=m;
+  active=m;solvedLatch=false;
   document.getElementById('pad').innerHTML='';
   const mod=m==='digits'?Digits:Edges;
-  mod.bind();mod.start();
+  mod.bind();mod.start();refreshButtons();
   if(m==='digits')document.getElementById('sub').textContent='Fill the board with digits. The rules are hidden: break one and the clashing cells or clue numbers turn red.';
 }
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
@@ -636,6 +754,7 @@ document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
 });
 document.getElementById('new').onclick=newPuzzle;
 newPuzzle();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
