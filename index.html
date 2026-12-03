@@ -20,6 +20,8 @@ p.sub{color:var(--mute);margin:0 0 12px;font-size:.9rem}
 .t{fill:var(--ink);text-anchor:middle;dominant-baseline:central;pointer-events:none;font-family:system-ui,sans-serif}
 .t.g{font-weight:700}.t.bad{fill:var(--bad)}
 .thick{stroke:var(--thick);stroke-width:.07;stroke-linecap:round;pointer-events:none}
+.lab{fill:var(--btn);text-anchor:middle;dominant-baseline:central;pointer-events:none;font-family:system-ui,sans-serif;font-weight:700}
+.lab.bad{fill:var(--bad)}
 #pad{display:flex;gap:6px;margin-bottom:12px}
 #pad button{flex:1}
 button{font:inherit;border:0;border-radius:8px;padding:10px 0;background:var(--btn);color:var(--btnink);cursor:pointer}
@@ -33,7 +35,7 @@ button.alt{background:var(--card);color:var(--ink);border:1px solid var(--line);
 <body>
 <main>
 <h1>Mystery Rules Puzzle</h1>
-<p class="sub">Fill the board with digits. The rules are hidden: break one and the clashing cells turn red. The board shape changes every puzzle.</p>
+<p class="sub">Fill the board with digits. The rules are hidden: break one and the clashing cells turn red. The board shape, and sometimes small clue numbers around it, change every puzzle.</p>
 <svg id="board" xmlns="http://www.w3.org/2000/svg"></svg>
 <div id="pad"></div>
 <div id="msg"></div>
@@ -108,7 +110,7 @@ function makeRegions(S){
   return S.cells.map(c=>c.keys[0]);
 }
 
-let S,T,nb,P,cur,sel=-1,els=[];
+let S,T,nb,P,cur,sel=-1,els=[],cons=[],consOf=[];
 function buildNb(ids,reg){
   nb=Array.from({length:T},()=>new Map());
   const add=(a,b,k)=>{if(a===b)return;const m=nb[a];if(!m.has(b))m.set(b,{s:0,c:0,p:0});m.get(b)[k]=1};
@@ -133,7 +135,65 @@ function buildNb(ids,reg){
   nb=nb.map(m=>[...m].map(([b,e])=>({b,...e})));
 }
 const bad=(v,w,e)=>(e.s&&v===w)||(e.c&&Math.abs(v-w)===1)||(e.p&&(v&1)===(w&1));
-function cands(g,i){const r=[];for(let v=1;v<=S.D;v++){let ok=true;for(const e of nb[i]){const w=g[e.b];if(w&&bad(v,w,e)){ok=false;break}}if(ok)r.push(v)}return r}
+function cands(g,i){const r=[];for(let v=1;v<=S.D;v++){let ok=true;for(const e of nb[i]){const w=g[e.b];if(w&&bad(v,w,e)){ok=false;break}}
+  if(ok&&consOf[i]){g[i]=v;for(const k of consOf[i]){const c=cons[k];if(c.on&&!okC(c,g)){ok=false;break}}g[i]=0}
+  if(ok)r.push(v)}return r}
+function okC(c,g){
+  let sum=0,prod=1,empty=0;
+  for(const i of c.cells){const v=g[i];if(v){sum+=v;prod*=v}else empty++}
+  if(c.kind==='sum')return sum+empty<=c.t&&sum+empty*S.D>=c.t;
+  if(c.kind==='prod')return c.t%prod===0&&(empty>0?prod*Math.pow(S.D,empty)>=c.t:prod===c.t);
+  if(empty)return true;
+  let m=0,n=0;for(const i of c.cells)if(g[i]>m){m=g[i];n++}
+  return n===c.t;
+}
+function pickSpecs(){
+  const n=pick([0,1,1,2,2]),out=[];
+  const dirs=S.hex?[pick(['row','col','slant'])]:['row','col'];
+  const opts=[];
+  for(const k of ['sum','prod','see'])for(const d of dirs)opts.push({kind:k,scope:d});
+  for(const k of ['sum','prod'])opts.push({kind:k,scope:'box'});
+  for(const s of shuffle(opts)){
+    if(out.length>=n)break;
+    if(out.some(o=>o.scope===s.scope))continue;
+    out.push(s);
+  }
+  return out;
+}
+function makeClues(specs,full,reg){
+  cons=[];consOf=Array.from({length:T},()=>[]);
+  const C=S.cells;
+  const add=(spec,cells,t,lx,ly,box)=>{const k=cons.length;cons.push({kind:spec.kind,cells,t,lx,ly,box,spec,on:true});cells.forEach(i=>consOf[i].push(k))};
+  const val=(kind,cells)=>{
+    if(kind==='sum')return cells.reduce((a,i)=>a+full[i],0);
+    if(kind==='prod')return cells.reduce((a,i)=>a*full[i],1);
+    let m=0,n=0;cells.forEach(i=>{if(full[i]>m){m=full[i];n++}});return n;
+  };
+  for(const sp of specs){
+    if(sp.scope==='box'){
+      const gs={};reg.forEach((r,i)=>(gs[r]=gs[r]||[]).push(i));
+      Object.values(gs).forEach(cells=>{
+        const a=cells.reduce((b,i)=>(C[i].y<C[b].y-.01||(Math.abs(C[i].y-C[b].y)<.01&&C[i].x<C[b].x))?i:b,cells[0]);
+        add(sp,cells,val(sp.kind,cells),C[a].x-.3,C[a].y-.3,true);
+      });
+    }else{
+      const d=sp.scope==='row'?0:sp.scope==='col'?1:2,gs={},rev=Math.random()<.5;
+      C.forEach((c,i)=>(gs[c.keys[d]]=gs[c.keys[d]]||[]).push(i));
+      Object.values(gs).forEach(cells=>{
+        cells.sort(d===0?(a,b)=>C[a].x-C[b].x:(a,b)=>C[a].y-C[b].y||C[a].x-C[b].x);
+        const ends=sp.kind==='see'?[cells,cells.slice().reverse()]:[rev?cells.slice().reverse():cells];
+        ends.forEach(o=>add(sp,o,val(sp.kind,o),2*C[o[0]].x-C[o[1]].x,2*C[o[0]].y-C[o[1]].y,false));
+      });
+    }
+  }
+}
+function describe(sp){
+  const dn={row:S.hex?'horizontal lines':'rows',col:S.hex?'↘ lines':'columns',slant:'↙ lines'}[sp.scope];
+  const k={sum:'the sum',prod:'the product'}[sp.kind];
+  if(sp.scope==='box')return 'The small number in a region’s corner is '+k+' of its digits.';
+  if(sp.kind==='see')return 'Numbers at the ends of the '+dn+' say how many digits are visible from that end (a digit is visible if it is bigger than every digit before it).';
+  return 'The number beside each of the '+dn+' is '+k+' of its digits.';
+}
 function search(g,limit,rand,budget){
   let count=0,sol=null,nodes=0;
   (function rec(){
@@ -153,21 +213,24 @@ function generate(){
     S=mkShape();T=S.cells.length;addEdges(S);
     const reg=makeRegions(S);
     const avail=['row','col','box','king','consec','parity'].concat(S.hex?['slant','ring']:['knight'],(!S.hex&&S.W===S.H)?['diag']:[]);
-    const ids=shuffle(avail).slice(0,2+(Math.random()*3|0));
+    const specs=pickSpecs();
+    const ids=shuffle(avail).slice(0,(specs.length?1:2)+(Math.random()*3|0));
     buildNb(ids,reg);
+    cons=[];consOf=[];
     const full=search(Array(T).fill(0),1,true,20000).sol;
     if(!full)continue;
+    makeClues(specs,full,reg);
     const g=full.slice();
-    for(const i of shuffle([...Array(T).keys()])){
-      const keep=g[i];g[i]=0;
-      const r=search(g.slice(),2,false,5000);
-      if(r.count!==1||r.over)g[i]=keep;
+    const items=shuffle([...Array(T).keys()].concat(cons.map((_,k)=>-1-k)));
+    for(const it of items){
+      if(it>=0){const keep=g[it];g[it]=0;const r=search(g.slice(),2,false,5000);if(r.count!==1||r.over)g[it]=keep}
+      else{const c=cons[-1-it];c.on=false;const r=search(g.slice(),2,false,5000);if(r.count!==1||r.over)c.on=true}
     }
-    const clues=g.filter(Boolean).length,ratio=clues/T;
-    if(!best||ratio<best.ratio)best={S,T,nb,reg,ids,given:g.slice(),ratio};
-    if(ratio<=.55&&t>=0)break;
+    const used=g.filter(Boolean).length+cons.filter(c=>c.on).length,ratio=used/T;
+    if(!best||ratio<best.ratio)best={S,T,nb,reg,ids,specs,cons,consOf,given:g.slice(),ratio};
+    if(ratio<=.6)break;
   }
-  ({S,T,nb}=best);
+  ({S,T,nb,cons,consOf}=best);
   return best;
 }
 
@@ -181,6 +244,7 @@ function draw(){
   svg.innerHTML='';els=[];
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   S.cells.forEach(c=>c.poly.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}));
+  cons.forEach(c=>{if(c.on){x0=Math.min(x0,c.lx-.4);x1=Math.max(x1,c.lx+.4);y0=Math.min(y0,c.ly-.4);y1=Math.max(y1,c.ly+.4)}});
   const m=.08;
   svg.setAttribute('viewBox',`${x0-m} ${y0-m} ${x1-x0+2*m} ${y1-y0+2*m}`);
   const fs=S.hex?.5:.55;
@@ -200,6 +264,12 @@ function draw(){
       l.setAttribute('class','thick');svg.appendChild(l);
     }
   }));
+  cons.forEach(c=>{
+    if(!c.on){c.el=null;return}
+    const t=document.createElementNS(NS,'text');
+    t.setAttribute('x',c.lx);t.setAttribute('y',c.ly+.02);t.setAttribute('font-size',c.box?(S.hex?.24:.26):.4);
+    t.textContent=c.t;svg.appendChild(t);c.el=t;
+  });
   const pad=document.getElementById('pad');pad.innerHTML='';
   for(let v=1;v<=S.D;v++){const b=document.createElement('button');b.textContent=v;b.onclick=()=>setVal(v);pad.appendChild(b)}
   const er=document.createElement('button');er.textContent='⌫';er.onclick=()=>setVal(0);pad.appendChild(er);
@@ -211,14 +281,17 @@ function update(){
     t.setAttribute('class','t'+(P.given[i]?' g':'')+(bs.has(i)?' bad':''));
     t.textContent=cur[i]||'';
   });
-  msg.textContent=cur.every(Boolean)&&!bs.size?'Solved! 🎉':'';
+  let cbad=false;
+  cons.forEach(c=>{if(!c.on||!c.el)return;const b=!okC(c,cur);if(b)cbad=true;c.el.setAttribute('class','lab'+(b?' bad':''))});
+  msg.textContent=cur.every(Boolean)&&!bs.size&&!cbad?'Solved! 🎉':'';
 }
 function setVal(v){if(sel<0||P.given[sel])return;cur[sel]=v;update()}
 function start(){
   P=generate();cur=P.given.slice();sel=-1;
   const rl=document.getElementById('rules');rl.hidden=true;
   document.getElementById('peek').textContent='Reveal rules';
-  rl.innerHTML='<b>'+P.ids.length+' hidden rules (digits 1–'+S.D+'):</b><ul style="margin:6px 0 0;padding-left:18px">'+P.ids.map(id=>'<li>'+RULES[id](S.hex)+'</li>').join('')+'</ul>';
+  const L=P.ids.map(id=>RULES[id](S.hex)).concat(P.specs.filter(s=>cons.some(c=>c.on&&c.spec===s)).map(describe));
+  rl.innerHTML='<b>'+L.length+' hidden rules (digits 1–'+S.D+'):</b><ul style="margin:6px 0 0;padding-left:18px">'+L.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
   draw();update();
 }
 document.getElementById('new').onclick=start;
