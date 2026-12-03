@@ -261,8 +261,9 @@ function draw(){
     t.setAttribute('x',c.x);t.setAttribute('y',c.y+.02);t.setAttribute('font-size',fs);
     svg.appendChild(t);els.push([p,t]);
   });
+  const showReg=P.ids.includes('box')||P.specs.some(s=>s.scope==='box'&&cons.some(c=>c.on&&c.spec===s));
   S.cells.forEach((c,i)=>c.edges.forEach(e=>{
-    if(e.nb<0||(e.nb>i&&P.reg[e.nb]!==P.reg[i])){
+    if(e.nb<0||(showReg&&e.nb>i&&P.reg[e.nb]!==P.reg[i])){
       const l=document.createElementNS(NS,'line');
       l.setAttribute('x1',e.p[0]);l.setAttribute('y1',e.p[1]);l.setAttribute('x2',e.q[0]);l.setAttribute('y2',e.q[1]);
       l.setAttribute('class','thick');svg.appendChild(l);
