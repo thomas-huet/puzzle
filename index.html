@@ -42,6 +42,7 @@ button.alt{background:var(--card);color:var(--ink);border:1px solid var(--line);
 <div class="row">
 <button class="alt" id="new">New puzzle</button>
 <button class="alt" id="peek">Reveal rules</button>
+<button class="alt" id="solve">Show solution</button>
 </div>
 <div id="rules" hidden></div>
 </main>
@@ -110,7 +111,7 @@ function makeRegions(S){
   return S.cells.map(c=>c.keys[0]);
 }
 
-let S,T,nb,P,cur,sel=-1,els=[],cons=[],consOf=[];
+let S,T,nb,P,cur,sel=-1,els=[],cons=[],consOf=[],saved=null;
 function buildNb(ids,reg){
   nb=Array.from({length:T},()=>new Map());
   const add=(a,b,k)=>{if(a===b)return;const m=nb[a];if(!m.has(b))m.set(b,{s:0,c:0,p:0});m.get(b)[k]=1};
@@ -230,7 +231,7 @@ function generate(){
       else{const c=cons[-1-it];c.on=false;const r=search(g.slice(),2,false,5000);if(r.count!==1||r.over)c.on=true}
     }
     const used=g.filter(Boolean).length+cons.filter(c=>c.on).length,ratio=used/T;
-    if(!best||ratio<best.ratio)best={S,T,nb,reg,ids,specs,cons,consOf,given:g.slice(),ratio};
+    if(!best||ratio<best.ratio)best={S,T,nb,reg,ids,specs,cons,consOf,given:g.slice(),sol:full,ratio};
     if(ratio<=.6)break;
   }
   ({S,T,nb,cons,consOf}=best);
@@ -291,7 +292,7 @@ function update(){
 function setVal(v){if(sel<0||P.given[sel])return;cur[sel]=v;update()}
 function start(){
   P=generate();cur=P.given.slice();sel=-1;
-  const rl=document.getElementById('rules');rl.hidden=true;
+  const rl=document.getElementById('rules');rl.hidden=true;saved=null;document.getElementById('solve').textContent='Show solution';
   document.getElementById('peek').textContent='Reveal rules';
   const L=P.ids.map(id=>RULES[id](S.hex)).concat(P.specs.filter(s=>cons.some(c=>c.on&&c.spec===s)).map(describe));
   rl.innerHTML='<b>'+L.length+' hidden rules (digits 1–'+S.D+'):</b><ul style="margin:6px 0 0;padding-left:18px">'+L.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
@@ -301,6 +302,12 @@ document.getElementById('new').onclick=start;
 document.getElementById('peek').onclick=()=>{
   const r=document.getElementById('rules');r.hidden=!r.hidden;
   document.getElementById('peek').textContent=r.hidden?'Reveal rules':'Hide rules';
+};
+document.getElementById('solve').onclick=()=>{
+  const b=document.getElementById('solve');
+  if(saved){cur=saved;saved=null;b.textContent='Show solution'}
+  else{saved=cur.slice();cur=P.sol.slice();sel=-1;b.textContent='Hide solution'}
+  update();
 };
 document.addEventListener('keydown',e=>{
   if(e.key>='1'&&e.key<='9'&&+e.key<=S.D)setVal(+e.key);
