@@ -1,5 +1,5 @@
 // Offline support: pre-cache the app shell, then serve cache-first and refresh in the background.
-const CACHE='mystery-rules-v1';
+const CACHE='mystery-rules-v2';
 const ASSETS=['./','index.html','manifest.webmanifest','icon.svg'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()));

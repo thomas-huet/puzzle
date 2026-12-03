@@ -67,31 +67,45 @@ button[hidden]{display:none}
 <div id="pad"></div>
 <div id="msg"></div>
 <div class="row">
-<button class="alt" id="new" hidden>New puzzle</button>
+<button class="alt" id="again" hidden>Play again (same rules)</button>
+<button class="alt" id="new" hidden>New random puzzle</button>
 <button class="alt" id="restart">Restart</button>
 <button class="alt" id="peek">Reveal rules</button>
 <button class="alt" id="solve">Show solution</button>
 </div>
+<div class="row" style="margin-top:8px">
+<button class="alt" id="shareP">Copy puzzle link</button>
+<button class="alt" id="shareR">Copy rules-only link</button>
+</div>
+<div id="note" class="sub" style="margin:8px 0 0;min-height:1.2em"></div>
 <div id="rules" hidden></div>
 </main>
 <script>
-let active=null,solvedLatch=false;
+let active=null,solved=false,rulesShown=false,solutionShown=false;
+const $=id=>document.getElementById(id);
 function refreshButtons(){
-  document.getElementById('new').hidden=!solvedLatch;
-  ['peek','solve','restart'].forEach(id=>document.getElementById(id).hidden=solvedLatch);
+  const done=solved||solutionShown;
+  $('again').hidden=!done;$('new').hidden=!done;
+  $('restart').hidden=solved;
+  $('peek').hidden=rulesShown;
+  $('solve').hidden=done;
+  $('rules').hidden=!rulesShown;
 }
 function markSolved(){
-  if(solvedLatch)return;
-  solvedLatch=true;
-  document.getElementById('rules').hidden=false;
-  document.getElementById('peek').textContent='Hide rules';
+  if(solved)return;
+  solved=true;rulesShown=true;
   refreshButtons();
 }
+// Seeded random numbers: a puzzle is fully determined by (ruleset seed, position seed).
+function xmur3(s){let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return(h^=h>>>16)>>>0}}
+function mkRng(str){const s=xmur3(str);let a=s(),b=s(),c=s(),d=s();return()=>{a>>>=0;b>>>=0;c>>>=0;d>>>=0;let t=(a+b)|0;a=b^b>>>9;b=c+(c<<3)|0;c=c<<21|c>>>11;d=d+1|0;t=t+d|0;c=c+t|0;return(t>>>0)/4294967296}}
+let rnd=Math.random;
+const newSeed=()=>Math.floor(Math.random()*4294967296).toString(36);
 
 const Digits=(()=>{
 const NS='http://www.w3.org/2000/svg';
-const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const pick=a=>a[Math.random()*a.length|0];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[rnd()*a.length|0];
 
 const RULES={
  row:h=>h?'No repeated digit on a horizontal line.':'No repeated digit in a row.',
@@ -106,8 +120,7 @@ const RULES={
  close:()=>'Touching cells (sharing an edge) can’t differ by more than 1.'
 };
 
-function mkShape(){
-  const o=pick(['4x4','5x5','6x6','4x6','6x4','5x6','hex','hex']);
+function mkShape(o){
   const cells=[];
   if(o==='hex'){
     const s=3,R=.6;
@@ -137,7 +150,7 @@ function addEdges(S){
 function makeRegions(S){
   const T=S.cells.length,D=S.D,k0=Math.ceil(T/D);
   for(let t=0;t<300;t++){
-    const k=k0+(Math.random()*3|0),base=Math.floor(T/k);
+    const k=k0+(rnd()*3|0),base=Math.floor(T/k);
     const tgt=Array.from({length:k},(_,i)=>base+(i<T-base*k?1:0));
     const reg=Array(T).fill(-1),sz=Array(k).fill(0);
     shuffle([...Array(T).keys()]).slice(0,k).forEach((c,i)=>{reg[c]=i;sz[i]=1});
@@ -223,7 +236,7 @@ function makeClues(specs,full,reg){
         add(sp,cells,val(sp.kind,cells),C[a].x-.3,C[a].y-.3,true);
       });
     }else{
-      const d=sp.scope==='row'?0:sp.scope==='col'?1:2,gs={},rev=Math.random()<.5;
+      const d=sp.scope==='row'?0:sp.scope==='col'?1:2,gs={},rev=rnd()<.5;
       C.forEach((c,i)=>(gs[c.keys[d]]=gs[c.keys[d]]||[]).push(i));
       Object.values(gs).forEach(cells=>{
         cells.sort(d===0?(a,b)=>C[a].x-C[b].x:(a,b)=>C[a].y-C[b].y||C[a].x-C[b].x);
@@ -264,15 +277,24 @@ function clash(id,ids){
   }
   return false;
 }
-function generate(){
+// The ruleset (board shape, rules, clue types) depends only on the ruleset seed.
+function deriveRules(R){
+  rnd=mkRng('r'+R);
+  S=mkShape(pick(['4x4','5x5','6x6','4x6','6x4','5x6','hex','hex']));T=S.cells.length;addEdges(S);
+  const avail=['row','col','box','king','consec','close'].concat(S.hex?['slant','ring']:['knight'],(!S.hex&&S.W===S.H)?['diag']:[]);
+  const specs=pickSpecs();
+  const want=(specs.length?1:2)+(rnd()*3|0),ids=[];
+  for(const id of shuffle(avail)){if(ids.length>=want)break;if(!clash(id,ids))ids.push(id)}
+  return{specs,ids};
+}
+// The position (regions, solution, givens) depends on both seeds; fully deterministic.
+function generate(R,ps){
+  const rs=deriveRules(R),ids=rs.ids,specs=rs.specs;
   let best=null;
-  for(let t=0;t<40||(!best&&t<400);t++){
-    S=mkShape();T=S.cells.length;addEdges(S);
+  for(let t=0;t<40;t++){
+    if(t>=8&&!best)break;
+    rnd=mkRng('p'+R+'/'+ps+'/'+t);
     const reg=makeRegions(S);
-    const avail=['row','col','box','king','consec','close'].concat(S.hex?['slant','ring']:['knight'],(!S.hex&&S.W===S.H)?['diag']:[]);
-    const specs=pickSpecs();
-    const want=(specs.length?1:2)+(Math.random()*3|0),ids=[];
-    for(const id of shuffle(avail)){if(ids.length>=want)break;if(!clash(id,ids))ids.push(id)}
     buildNb(ids,reg);
     cons=[];consOf=[];
     const full=search(Array(T).fill(0),1,true,20000).sol;
@@ -288,6 +310,7 @@ function generate(){
     if(!best||ratio<best.ratio)best={S,T,nb,reg,ids,specs,cons,consOf,given:g.slice(),sol:full,ratio};
     if(ratio<=.6)break;
   }
+  if(!best)return null;
   ({S,T,nb,cons,consOf}=best);
   return best;
 }
@@ -342,35 +365,22 @@ function update(){
   });
   let cbad=false;
   cons.forEach(c=>{if(!c.on||!c.el)return;const b=!okC(c,cur);if(b)cbad=true;c.el.setAttribute('class','lab'+(b?' bad':''))});
-  const ok=cur.every(Boolean)&&!bs.size&&!cbad;
-  msg.textContent=ok?'Solved! 🎉':'';
-  if(ok&&!saved)markSolved();
+  const win=cur.every(Boolean)&&!bs.size&&!cbad&&!solutionShown;
+  msg.textContent=win?'Solved! 🎉':'';
+  if(win)markSolved();
 }
 function setVal(v){if(sel<0||P.given[sel])return;cur[sel]=v;update()}
-function start(){
-  P=generate();cur=P.given.slice();sel=-1;
-  const rl=document.getElementById('rules');rl.hidden=true;saved=null;document.getElementById('solve').textContent='Show solution';
-  document.getElementById('peek').textContent='Reveal rules';
+function start(R,ps){
+  const p=generate(R,ps);if(!p)return false;
+  P=p;cur=P.given.slice();sel=-1;
+  const rl=document.getElementById('rules');
   const L=P.ids.map(id=>RULES[id](S.hex)).concat(P.specs.filter(s=>cons.some(c=>c.on&&c.spec===s)).map(describe));
   rl.innerHTML='<b>'+L.length+' hidden rules (digits 1–'+S.D+'):</b><ul style="margin:6px 0 0;padding-left:18px">'+L.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
-  draw();update();
+  draw();update();return true;
 }
 function bind(){
-document.getElementById('peek').onclick=()=>{
-  const r=document.getElementById('rules');r.hidden=!r.hidden;
-  document.getElementById('peek').textContent=r.hidden?'Reveal rules':'Hide rules';
-};
-document.getElementById('solve').onclick=()=>{
-  const b=document.getElementById('solve');
-  if(saved){cur=saved;saved=null;b.textContent='Show solution'}
-  else{saved=cur.slice();cur=P.sol.slice();sel=-1;b.textContent='Hide solution'}
-  update();
-};
-document.getElementById('restart').onclick=()=>{
-  cur=P.given.slice();sel=-1;saved=null;
-  document.getElementById('solve').textContent='Show solution';
-  update();
-};
+document.getElementById('solve').onclick=()=>{cur=P.sol.slice();sel=-1;solutionShown=true;update();refreshButtons()};
+document.getElementById('restart').onclick=()=>{cur=P.given.slice();sel=-1;update()};
 }
 document.addEventListener('keydown',e=>{if(active!=='digits')return;
   if(e.key>='1'&&e.key<='9'&&+e.key<=S.D)setVal(+e.key);
@@ -389,8 +399,8 @@ return{start,bind};
 })();
 const Edges=(()=>{
 const NS='http://www.w3.org/2000/svg',S3=Math.sqrt(3);
-const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const pick=a=>a[Math.random()*a.length|0];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pick=a=>a[rnd()*a.length|0];
 const dsu=n=>{const p=[...Array(n).keys()],f=x=>p[x]===x?x:(p[x]=f(p[x]));return{f,u:(a,b)=>{p[f(a)]=f(b)}}};
 let G,T,NV,hex=false,Z=1,K,items,cons,consOf,globals,P,cur,saved=null,els=[];
 
@@ -421,10 +431,14 @@ function buildGeom(cells){
   cells.forEach((c,ci)=>{c.adj=[];c.e.forEach(e=>{if(e.cells.length>1)c.adj.push(e.cells[0]===ci?e.cells[1]:e.cells[0])})});
   return{cells,verts,edges};
 }
-function makeGeom(cellMode){
+function pickShape(cellMode){
+  if(hex)return{sh:pick(['h3','h4','r5x5','r5x6','r6x6','r4x5'])};
+  return{W:pick(cellMode?[5,6,7]:[4,5,6]),H:pick(cellMode?[5,6,7]:[4,5,6])};
+}
+function makeGeom(sp){
   const cells=[];
   if(hex){
-    const sh=pick(['h3','h4','r5x5','r5x6','r6x6','r4x5']),qr=[];
+    const sh=sp.sh,qr=[];
     if(sh[0]==='h'){
       const n=+sh[1];
       for(let r=-(n-1);r<n;r++)for(let q=-(n-1);q<n;q++)if(Math.abs(q+r)<=n-1)qr.push([q,r]);
@@ -438,7 +452,7 @@ function makeGeom(cellMode){
     });
     return buildGeom(cells);
   }
-  const W=pick(cellMode?[5,6,7]:[4,5,6]),H=pick(cellMode?[5,6,7]:[4,5,6]);
+  const W=sp.W,H=sp.H;
   for(let r=0;r<H;r++)for(let c=0;c<W;c++)
     cells.push({x:c+.5,y:r+.5,gx:c,gy:r,poly:[[c,r],[c+1,r],[c+1,r+1],[c,r+1]]});
   const g=buildGeom(cells);g.W=W;g.H=H;return g;
@@ -453,7 +467,7 @@ function search(g,limit,rand,budget){
   (function rec(i){
     if(count>=limit||nodes>budget)return;nodes++;
     if(i===n){count++;if(!sol)sol=g.slice();return}
-    for(const v of(rand&&Math.random()<.5?[1,0]:[0,1])){
+    for(const v of(rand&&rnd()<.5?[1,0]:[0,1])){
       g[i]=v;
       if(okAt(g,i))rec(i+1);
       if(count>=limit||nodes>budget)break;
@@ -480,9 +494,8 @@ function growRegions(){
 }
 
 /* ---------- line-drawing puzzles ---------- */
-function buildEdge(){
-  const rule=pick(['loop','loop','loops','regions']);K=0;
-  if(rule==='regions'){const ds=[3,4,5,6,8].filter(k=>T%k===0&&T/k>=2);if(!ds.length)return null;K=pick(ds)}
+function buildEdge(RS){
+  const rule=RS.rule;K=RS.K;
   const all=G.edges;NV=G.verts.length;
   items=[];all.forEach(e=>{e.i=-1;if(!(rule==='regions'&&e.border)){e.i=items.length;items.push(e)}});
   consOf=items.map(()=>[]);cons=[];globals=[];
@@ -496,9 +509,9 @@ function buildEdge(){
     for(let t=0;t<500&&!found;t++){
       const ins=Array(T).fill(0);
       if(rule==='loop'){
-        const n=Math.round(T*(.35+Math.random()*.35));ins[Math.random()*T|0]=1;let c=1;
+        const n=Math.round(T*(.35+rnd()*.35));ins[rnd()*T|0]=1;let c=1;
         while(c<n){const o=[];for(let i=0;i<T;i++)if(!ins[i]&&G.cells[i].adj.some(j=>ins[j]))o.push(i);const i=pick(o);ins[i]=1;c++}
-      }else for(let i=0;i<T;i++)ins[i]=Math.random()<.5?1:0;
+      }else for(let i=0;i<T;i++)ins[i]=rnd()<.5?1:0;
       const side=c=>c<0?0:ins[c];
       const on=e=>side(e.c[0])!==side(e.c[1])?1:0;
       const deg=Array(NV).fill(0),D=dsu(NV);let n=0;
@@ -553,12 +566,10 @@ function buildEdge(){
 }
 
 /* ---------- cell-shading puzzles ---------- */
-function buildCell(){
+function buildCell(RS){
   const C=G.cells;
   items=C.map(c=>({x:c.x,y:c.y,poly:c.poly}));consOf=items.map(()=>[]);cons=[];globals=[];
-  let st=shuffle(['noadj','no2x2','conn']).slice(0,pick([0,1,1,2]));
-  if(st.includes('noadj'))st=st.filter(s=>s!=='conn');
-  const kinds=pick([['nb'],['nb'],['rowcol'],['nb','rowcol']]),nbt=hex?pick(['orth','self9']):pick(['orth','around','self9']);
+  const st=RS.st,kinds=RS.kinds,nbt=RS.nbt;
   const W=G.W,H=G.H,at=(x,y)=>x<0||y<0||x>=W||y>=H?-1:y*W+x,rules=[];
   if(st.includes('noadj')){
     C.forEach((c,a)=>c.adj.forEach(b=>{if(b>a)addC({kind:'items',items:[a,b],viol:g=>g[a]===1&&g[b]===1})}));
@@ -580,7 +591,7 @@ function buildCell(){
   let sol;
   if(st.includes('conn')){
     for(let t=0;t<200&&!sol;t++){
-      const g=Array(T).fill(0),n=Math.round(T*(.3+Math.random()*.2));g[Math.random()*T|0]=1;let c=1,fails=0;
+      const g=Array(T).fill(0),n=Math.round(T*(.3+rnd()*.2));g[rnd()*T|0]=1;let c=1,fails=0;
       while(c<n&&fails<60){
         const o=[];for(let i=0;i<T;i++)if(!g[i]&&C[i].adj.some(j=>g[j]))o.push(i);
         const i=pick(o);g[i]=1;
@@ -606,7 +617,7 @@ function buildCell(){
       for(let y=0;y<H;y++){const its=[...Array(W)].map((_,x)=>at(x,y)),t=its.reduce((a,i)=>a+sol[i],0);addC({kind:'label',tag:'rc',side:1,items:its,viol:cnt(its,t),lx:-.5,ly:y+.5,text:t,fs:.42})}
       for(let x=0;x<W;x++){const its=[...Array(H)].map((_,y)=>at(x,y)),t=its.reduce((a,i)=>a+sol[i],0);addC({kind:'label',tag:'rc',side:1,items:its,viol:cnt(its,t),lx:x+.5,ly:-.5,text:t,fs:.42})}
     }else{
-      const dd=pick([0,1,2]),keyf=[c=>c.r,c=>c.q,c=>-c.q-c.r][dd],step=[[S3,0],[S3/2,1.5],[-S3/2,1.5]][dd],gs={};
+      const dd=RS.dd,keyf=[c=>c.r,c=>c.q,c=>-c.q-c.r][dd],step=[[S3,0],[S3/2,1.5],[-S3/2,1.5]][dd],gs={};
       C.forEach((c,i)=>(gs[keyf(c)]=gs[keyf(c)]||[]).push(i));
       Object.values(gs).forEach(its=>{
         its.sort((a,b)=>dd===0?C[a].x-C[b].x:C[a].y-C[b].y);
@@ -625,12 +636,33 @@ function buildCell(){
   return true;
 }
 
-function generate(){
-  for(let t=0;t<300;t++){
-    const edgeMode=Math.random()<.5;
-    hex=Math.random()<.4;Z=hex?1.25:1;
-    G=makeGeom(!edgeMode);T=G.cells.length;
-    const ok=edgeMode?buildEdge():buildCell();
+// The ruleset (board shape, which rules apply) depends only on the ruleset seed.
+function deriveRules(R){
+  rnd=mkRng('r'+R);
+  const edgeMode=rnd()<.5;
+  hex=rnd()<.4;Z=hex?1.25:1;
+  G=makeGeom(pickShape(!edgeMode));T=G.cells.length;
+  const RS={edgeMode,rule:'loop',K:0,st:[],kinds:['nb'],nbt:'orth',dd:0};
+  if(edgeMode){
+    const ds=[3,4,5,6,8].filter(k=>T%k===0&&T/k>=2);
+    RS.rule=pick(['loop','loop','loops'].concat(ds.length?['regions']:[]));
+    if(RS.rule==='regions')RS.K=pick(ds);
+  }else{
+    let st=shuffle(['noadj','no2x2','conn']).slice(0,pick([0,1,1,2]));
+    if(st.includes('noadj'))st=st.filter(s=>s!=='conn');
+    RS.st=st;
+    RS.kinds=pick([['nb'],['nb'],['rowcol'],['nb','rowcol']]);
+    RS.nbt=hex?pick(['orth','self9']):pick(['orth','around','self9']);
+    RS.dd=pick([0,1,2]);
+  }
+  return RS;
+}
+// The position (loop shape, regions, clue set) depends on both seeds; fully deterministic.
+function generate(R,ps){
+  const RS=deriveRules(R);
+  for(let t=0;t<30;t++){
+    rnd=mkRng('p'+R+'/'+ps+'/'+t);
+    const ok=RS.edgeMode?buildEdge(RS):buildCell(RS);
     if(!ok)continue;
     const u=search(Array(items.length).fill(-1),2,false,30000);
     if(u.count!==1||u.over)continue;
@@ -640,9 +672,9 @@ function generate(){
       const r=search(Array(items.length).fill(-1),2,false,20000);
       if(r.count!==1||r.over)c.on=true;
     }
-    return;
+    return true;
   }
-  throw new Error('generation failed');
+  return false;
 }
 
 /* ---------- drawing ---------- */
@@ -705,55 +737,77 @@ function update(){
     if(c.kind==='vertex')c.el.style.display=c.v?'':'none';
   });
   const g=cur.map(v=>v<0?0:v),ok=cons.every(c=>!c.on||!c.viol(g));
-  msg.textContent=ok?'Solved! 🎉':'';
-  if(ok&&!saved&&cur.some(v=>v!==-1))markSolved();
+  const win=ok&&!solutionShown&&cur.some(v=>v!==-1);
+  msg.textContent=win?'Solved! 🎉':'';
+  if(win)markSolved();
 }
-function resetBoard(){
-  cur=Array(items.length).fill(-1);saved=null;
-  document.getElementById('solve').textContent='Show solution';
-}
-function start(){
-  generate();resetBoard();
+function start(R,ps){
+  if(!generate(R,ps))return false;
+  cur=Array(items.length).fill(-1);
   document.getElementById('sub').textContent=P.mode==='edge'
     ?'Click an edge to draw a line, again to cross it out, again to clear. The rules are hidden: break one and the problem turns red.'
     :'Click a cell to shade it, again to mark it as empty, again to clear. The rules are hidden: break one and the problem turns red.';
-  const rl=document.getElementById('rules');rl.hidden=true;document.getElementById('peek').textContent='Reveal rules';
+  const rl=document.getElementById('rules');
   const L=P.rules.filter(r=>typeof r==='string'||cons.some(c=>c.on&&c.tag===r.tag)).map(r=>r.text||r);
   rl.innerHTML='<b>'+L.length+' hidden rule'+(L.length>1?'s':'')+':</b><ul style="margin:6px 0 0;padding-left:18px">'+L.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
-  draw();update();
+  draw();update();return true;
 }
 function bind(){
-document.getElementById('peek').onclick=()=>{
-  const r=document.getElementById('rules');r.hidden=!r.hidden;
-  document.getElementById('peek').textContent=r.hidden?'Reveal rules':'Hide rules';
-};
-document.getElementById('solve').onclick=()=>{
-  const b=document.getElementById('solve');
-  if(saved){cur=saved;saved=null;b.textContent='Show solution'}
-  else{saved=cur.slice();cur=P.sol.map(v=>v?1:-1);b.textContent='Hide solution'}
-  update();
-};
-document.getElementById('restart').onclick=()=>{resetBoard();update()};
+document.getElementById('solve').onclick=()=>{cur=P.sol.map(v=>v?1:-1);solutionShown=true;update();refreshButtons()};
+document.getElementById('restart').onclick=()=>{cur=Array(items.length).fill(-1);update()};
 }
 return{start,bind};
 })();
-const pickM=a=>a[Math.random()*a.length|0];
-let choice='random';
-function newPuzzle(){
-  const m=choice==='random'?pickM(['digits','edges']):choice;
-  active=m;solvedLatch=false;
-  document.getElementById('pad').innerHTML='';
-  const mod=m==='digits'?Digits:Edges;
-  mod.bind();mod.start();refreshButtons();
-  if(m==='digits')document.getElementById('sub').textContent='Fill the board with digits. The rules are hidden: break one and the clashing cells or clue numbers turn red.';
+let choice='random',curR='',curP='';
+const moduleOf=R=>mkRng('m'+R)()<.5?'digits':'edges';
+function setNote(t){$('note').textContent=t}
+function load(R,ps){
+  const m=moduleOf(R),mod=m==='digits'?Digits:Edges;
+  solved=false;rulesShown=false;solutionShown=false;
+  mod.bind();
+  if(!mod.start(R,ps))return false;
+  active=m;curR=R;curP=ps;
+  if(m==='digits')$('sub').textContent='Fill the board with digits. The rules are hidden: break one and the clashing cells or clue numbers turn red.';
+  refreshButtons();setNote('');
+  try{history.replaceState(null,'','#'+R+'.'+ps)}catch(e){}
+  return true;
+}
+function randomPuzzle(sameR){
+  if(sameR)for(let i=0;i<30;i++)if(load(sameR,newSeed()))return;
+  const want=choice==='random'?null:choice;
+  for(let i=0;i<100;i++){
+    let R=newSeed();
+    if(want)for(let k=0;k<200&&moduleOf(R)!==want;k++)R=newSeed();
+    if(load(R,newSeed()))return;
+  }
+  throw new Error('generation failed');
+}
+function fromHash(){
+  const m=/^#([0-9a-z]{1,7})(?:\.([0-9a-z]{1,7}))?$/.exec(location.hash);
+  if(m){
+    if(m[2]){if(load(m[1],m[2]))return}
+    else{randomPuzzle(m[1]);return}
+  }
+  randomPuzzle();
 }
 document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{
   choice=b.dataset.m;
   document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('sel',x===b));
-  newPuzzle();
+  randomPuzzle();
 });
-document.getElementById('new').onclick=newPuzzle;
-newPuzzle();
+$('new').onclick=()=>randomPuzzle();
+$('again').onclick=()=>randomPuzzle(curR);
+$('peek').onclick=()=>{rulesShown=true;refreshButtons()};
+const base=()=>location.href.split('#')[0];
+function copy(url,what){
+  const fallback=()=>window.prompt('Copy this link:',url);
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(()=>setNote(what+' link copied.'),fallback);
+  else fallback();
+}
+$('shareP').onclick=()=>copy(base()+'#'+curR+'.'+curP,'Puzzle');
+$('shareR').onclick=()=>copy(base()+'#'+curR,'Rules-only');
+window.addEventListener('hashchange',()=>{if(location.hash!=='#'+curR+'.'+curP)fromHash()});
+fromHash();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
