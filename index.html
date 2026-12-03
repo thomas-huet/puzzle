@@ -143,9 +143,12 @@ function okC(c,g){
   for(const i of c.cells){const v=g[i];if(v){sum+=v;prod*=v}else empty++}
   if(c.kind==='sum')return sum+empty<=c.t&&sum+empty*S.D>=c.t;
   if(c.kind==='prod')return c.t%prod===0&&(empty>0?prod*Math.pow(S.D,empty)>=c.t:prod===c.t);
-  if(empty)return true;
-  let m=0,n=0;for(const i of c.cells)if(g[i]>m){m=g[i];n++}
-  return n===c.t;
+  let m=0,n=0,p=0;
+  for(const i of c.cells){const v=g[i];if(!v)break;p++;if(v>m){m=v;n++}}
+  if(n>c.t)return false;
+  const rest=c.cells.length-p;
+  if(rest===0)return n===c.t;
+  return n+Math.min(rest,S.D-m)>=c.t&&(m<S.D||n===c.t);
 }
 function pickSpecs(){
   const n=pick([0,1,1,2,2]),out=[];
