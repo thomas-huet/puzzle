@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mystery Rules Puzzle</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#222;--mute:#777;--line:#c9c4b8;--thick:#333;--sel:#dbe9ff;--given:#ece8de;--bad:#e5484d;--badbg:#ffdadb;--ok:#2e9e5b;--btn:#2b4c7e;--btnink:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181b;--card:#222428;--ink:#eee;--mute:#999;--line:#454851;--thick:#aaa;--sel:#2c4670;--given:#2e3036;--bad:#ff6b6f;--badbg:#5a2528;--ok:#4cc27f;--btn:#5b87c9;--btnink:#10131a}}
+:root[data-theme="dark"]{--bg:#17181b;--card:#222428;--ink:#eee;--mute:#999;--line:#454851;--thick:#aaa;--sel:#2c4670;--given:#2e3036;--bad:#ff6b6f;--badbg:#5a2528;--ok:#4cc27f;--btn:#5b87c9;--btnink:#10131a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:440px;padding:16px;box-sizing:border-box;text-align:center}
+h1{font-size:1.3rem;margin:4px 0}
+p.sub{color:var(--mute);margin:0 0 12px;font-size:.9rem}
+#grid{display:grid;grid-template-columns:repeat(6,1fr);aspect-ratio:1;background:var(--card);border:2px solid var(--thick);margin:0 auto 12px;user-select:none}
+.c{display:flex;align-items:center;justify-content:center;font-size:clamp(1.3rem,7vw,2rem);border:1px solid var(--line);cursor:pointer;box-sizing:border-box}
+.c.g{background:var(--given);font-weight:700}
+.c.s{background:var(--sel)}
+.c.bad{color:var(--bad);background:var(--badbg)}
+.c.rb{border-right:2px solid var(--thick)}.c.bb{border-bottom:2px solid var(--thick)}
+#pad{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:12px}
+button{font:inherit;border:0;border-radius:8px;padding:10px 0;background:var(--btn);color:var(--btnink);cursor:pointer}
+button.alt{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:10px 14px}
+#msg{min-height:1.5em;font-weight:600;color:var(--ok);margin:6px 0}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+#rules{text-align:left;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;margin-top:12px;font-size:.92rem}
+#rules[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Mystery Rules Puzzle</h1>
+<p class="sub">Fill the grid with 1–6. The rules are hidden: break one and the clashing cells turn red.</p>
+<div id="grid"></div>
+<div id="pad"></div>
+<div id="msg"></div>
+<div class="row">
+<button class="alt" id="new">New puzzle</button>
+<button class="alt" id="peek">Reveal rules</button>
+</div>
+<div id="rules" hidden></div>
+</main>
+<script>
+const N=6,BR=2,BC=3,T=N*N;
+const RULES=[
+{id:'row',d:'No repeated digit in a row.'},
+{id:'col',d:'No repeated digit in a column.'},
+{id:'box',d:'No repeated digit in a 2×3 box.'},
+{id:'diag',d:'No repeated digit on either main diagonal.'},
+{id:'knight',d:'Equal digits can’t be a chess knight’s move apart.'},
+{id:'king',d:'Equal digits can’t touch, even diagonally.'},
+{id:'consec',d:'Orthogonal neighbours can’t differ by exactly 1.'},
+{id:'parity',d:'Orthogonal neighbours must have different parity (odd/even).'}
+];
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+let nb,P,cur,sel=-1;
+
+function build(ids){
+  nb=Array.from({length:T},()=>({}));
+  const add=(a,b,k)=>{(nb[a][b]=nb[a][b]||{s:0,c:0,p:0})[k]=1};
+  for(let a=0;a<T;a++)for(let b=0;b<T;b++){
+    if(a===b)continue;
+    const r1=a/N|0,c1=a%N,r2=b/N|0,c2=b%N,dr=Math.abs(r1-r2),dc=Math.abs(c1-c2);
+    for(const id of ids){
+      if(id==='row'&&r1===r2)add(a,b,'s');
+      if(id==='col'&&c1===c2)add(a,b,'s');
+      if(id==='box'&&(r1/BR|0)===(r2/BR|0)&&(c1/BC|0)===(c2/BC|0))add(a,b,'s');
+      if(id==='diag'&&((r1===c1&&r2===c2)||(r1+c1===N-1&&r2+c2===N-1)))add(a,b,'s');
+      if(id==='knight'&&dr*dc===2)add(a,b,'s');
+      if(id==='king'&&Math.max(dr,dc)===1)add(a,b,'s');
+      if(id==='consec'&&dr+dc===1)add(a,b,'c');
+      if(id==='parity'&&dr+dc===1)add(a,b,'p');
+    }
+  }
+  nb=nb.map(o=>Object.entries(o).map(([b,e])=>({b:+b,...e})));
+}
+const bad=(v,w,e)=>(e.s&&v===w)||(e.c&&Math.abs(v-w)===1)||(e.p&&(v&1)===(w&1));
+function cands(g,i){const r=[];for(let v=1;v<=N;v++){let ok=true;for(const e of nb[i]){const w=g[e.b];if(w&&bad(v,w,e)){ok=false;break}}if(ok)r.push(v)}return r}
+function search(g,limit,rand,budget){
+  let count=0,sol=null,nodes=0;
+  (function rec(){
+    if(count>=limit||nodes>budget)return;nodes++;
+    let best=-1,bc=null;
+    for(let i=0;i<T;i++)if(!g[i]){const c=cands(g,i);if(!c.length)return;if(!bc||c.length<bc.length){best=i;bc=c;if(c.length===1)break}}
+    if(best<0){count++;if(!sol)sol=g.slice();return}
+    if(rand)shuffle(bc);
+    for(const v of bc){g[best]=v;rec();if(count>=limit||nodes>budget)break}
+    g[best]=0;
+  })();
+  return{count,sol,over:nodes>budget};
+}
+function generate(){
+  let best=null;
+  for(let t=0;t<14;t++){
+    const ids=shuffle(RULES.map(r=>r.id)).slice(0,2+(Math.random()*3|0));
+    build(ids);
+    const full=search(Array(T).fill(0),1,true,20000).sol;
+    if(!full)continue;
+    const g=full.slice();
+    for(const i of shuffle([...Array(T).keys()])){
+      const keep=g[i];g[i]=0;
+      const r=search(g.slice(),2,false,5000);
+      if(r.count!==1||r.over)g[i]=keep;
+    }
+    const clues=g.filter(Boolean).length;
+    if(!best||clues<best.clues)best={ids,given:g.slice(),clues};
+    if(clues<=20)break;
+  }
+  build(best.ids);
+  return best;
+}
+
+const gridEl=document.getElementById('grid'),msg=document.getElementById('msg');
+function conflicts(){
+  const s=new Set();
+  for(let i=0;i<T;i++)if(cur[i])for(const e of nb[i])if(cur[e.b]&&bad(cur[i],cur[e.b],e)){s.add(i);s.add(e.b)}
+  return s;
+}
+function render(){
+  const bs=conflicts();
+  gridEl.innerHTML='';
+  for(let i=0;i<T;i++){
+    const d=document.createElement('div'),r=i/N|0,c=i%N;
+    d.className='c'+(P.given[i]?' g':'')+(i===sel?' s':'')+(bs.has(i)?' bad':'')+((c+1)%BC===0&&c<N-1?' rb':'')+((r+1)%BR===0&&r<N-1?' bb':'');
+    d.textContent=cur[i]||'';
+    d.onclick=()=>{sel=i;render()};
+    gridEl.appendChild(d);
+  }
+  const done=cur.every(Boolean)&&!bs.size;
+  msg.textContent=done?'Solved! 🎉':'';
+}
+function setVal(v){
+  if(sel<0||P.given[sel])return;
+  cur[sel]=v;render();
+}
+function start(){
+  P=generate();cur=P.given.slice();sel=-1;
+  document.getElementById('rules').hidden=true;
+  document.getElementById('peek').textContent='Reveal rules';
+  document.getElementById('rules').innerHTML='<b>'+P.ids.length+' hidden rules:</b><ul style="margin:6px 0 0;padding-left:18px">'+
+    P.ids.map(id=>'<li>'+RULES.find(r=>r.id===id).d+'</li>').join('')+'</ul>';
+  render();
+}
+const pad=document.getElementById('pad');
+for(let v=1;v<=N;v++){const b=document.createElement('button');b.textContent=v;b.onclick=()=>setVal(v);pad.appendChild(b)}
+const er=document.createElement('button');er.textContent='⌫';er.onclick=()=>setVal(0);pad.appendChild(er);
+document.getElementById('new').onclick=start;
+document.getElementById('peek').onclick=()=>{
+  const r=document.getElementById('rules');r.hidden=!r.hidden;
+  document.getElementById('peek').textContent=r.hidden?'Reveal rules':'Hide rules';
+};
+document.addEventListener('keydown',e=>{
+  if(e.key>='1'&&e.key<='6')setVal(+e.key);
+  else if(e.key==='Backspace'||e.key==='Delete'||e.key==='0')setVal(0);
+  else if(sel>=0){const m={ArrowLeft:-1,ArrowRight:1,ArrowUp:-N,ArrowDown:N}[e.key];
+    if(m!==undefined){const n=sel+m;if(n>=0&&n<T&&!(Math.abs(m)===1&&(n/N|0)!==(sel/N|0))){sel=n;render();e.preventDefault()}}}
+});
+start();
+</script>
+</body>
+</html>
