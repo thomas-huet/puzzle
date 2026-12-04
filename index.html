@@ -127,7 +127,9 @@ function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x
  const items=f.map((v,i)=>({g:i,v}));if(pt)items.forEach(it=>{if(P.sep[it.g].some(c=>P.blk[c]))it.fix=1});
  rules.forEach((r,ri)=>{const c=R[r.t].gen(P,r,f);for(const k in c)items.push({r:ri,k,v:c[k]})});
  const Q={P,spec,rules,items,sol:f,act:new Set(items.keys()),p:Array(P.N).fill(null),nt:Array.from({length:P.N},()=>[]),hist:[],fut:[],nm:0};
- for(const k of sh([...Q.act])){if(items[k].fix)continue;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,n<7?1000:n<9?300:150);if(q.cnt!=1||q.over)Q.act.add(k)}
+ const lim=Math.floor(2*P.N/3),gc=()=>[...Q.act].filter(k=>items[k].g!=null).length;
+ for(const c of[1,4]){if(c>1&&gc()<=lim)break;const cap=(n<7?1000:n<9?300:150)*c;for(const k of sh([...Q.act])){if(items[k].fix||c>1&&items[k].g==null)continue;if(c>1&&gc()<=lim)break;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,cap);if(q.cnt!=1||q.over)Q.act.add(k)}}
+ if(gc()>lim)return;
  Q.H=[...Q.act];Q.M=sh(items.map((_,k)=>k).filter(k=>!Q.act.has(k)));return Q}
 function newSpec(){const m=pick(['n','c','e']),g=pick(['s','h','o']);let ts;
  if(m=='e'){const fam=pick(['loop','part','nocl']),k=1+Math.random()*2|0;
@@ -137,7 +139,7 @@ function newSpec(){const m=pick(['n','c','e']),g=pick(['s','h','o']);let ts;
 function make(n,spec){let Q;const g=sp=>{for(let t=0;t<2;t++){const q=tryBuild(n,sp);if(q)return q}};const t0=Date.now(),fb={m:'e',g:'s',rules:[{t:'nocl',p:null},{t:'ecnt',p:null}]};if(spec)Q=g(spec);while(!Q)Q=g(Date.now()-t0>6000?fb:newSpec());return Q}
 let S,sel=-1;
 const cur=()=>S.p.map((v,i)=>S.giv[i]!=null?S.giv[i]:v);
-function diff(){const H=S.H.length,x=Math.min(S.diff=='easy'?2*H:S.diff=='medium'?H:0,S.M.length>>1);S.act=new Set([...S.H,...S.M.slice(0,x)]);view(S)}
+function diff(){const H=S.H.length,x=Math.min(S.diff=='easy'?2*H:S.diff=='medium'?H:0,S.M.length>>1),lim=Math.floor(2*S.P.N/3),act=new Set(S.H);let g=S.H.filter(k=>S.items[k].g!=null).length,c=0;for(const k of S.M){if(c>=x)break;if(S.items[k].g!=null){if(g>=lim)continue;g++}act.add(k);c++}S.act=act;view(S)}
 const ln=(a,b,c,d,w=.08,k='#000')=>`<line x1=${a} y1=${b} x2=${c} y2=${d} stroke="${k}" stroke-width=${w} stroke-linecap=square pointer-events=none />`;
 function draw(){const P=S.P,n=P.n,a=cur(),bd=check(P,S.rules,a),E=P.m=='e',o=[`<svg viewBox="${P.vb.join(' ')}" text-anchor=middle dominant-baseline=central font-family=sans-serif>`];
  const tx=(x,y,t,c,z)=>o.push(`<text x=${x} y=${y} font-size=${z} fill="${c}" stroke=#dcd9db stroke-width=.025 paint-order=stroke stroke-linejoin=round>${t}</text>`);
