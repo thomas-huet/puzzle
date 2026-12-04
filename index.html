@@ -29,7 +29,7 @@ const conn=(P,a,t,b)=>{const sn=Array(P.N).fill(0),cs=[];for(let s=0;s<P.N;s++){
 const grp=(P,r)=>P.m=='e'?P.LE:r.p=='R'?P.G:P.L;
 const SUMF={gen:(P,r,s)=>{const o={};grp(P,r).forEach((g,k)=>o[k]=g.reduce((x,i)=>x+s[i],0));return o},
  chk:(P,r,a,b)=>bnd(P,r,a,b,grp(P,r)),
- pos:(P,r,k)=>{if(P.m=='e')return k<P.n?[P.n+1.5,+k+1.5]:[k-P.n+1.5,P.n+1.5];if(r.p=='R'){const[x,y]=P.px[P.G[k][0]];return[x-.25,y-.22,1]}return endp(P,+k,'b')}};
+ pos:(P,r,k)=>{if(r.p=='R'){const[x,y]=P.px[P.G[k][0]];return[x-.25,y-.22,1]}return endp(P,+k,'b')}};
 const gc=n=>CUR.hex||n==4?'an edge':'an edge or a corner';
 const R={
 lat:{m:'n',d:()=>'Each row and column has distinct numbers',chk:(P,r,a,b)=>dup(P.L,a,b),gen:()=>({})},
@@ -67,7 +67,7 @@ one:{m:'e',gen:()=>({}),d:()=>'Edges form a single loop',
 ecnt:{m:'e',d:()=>'A clue is the number of edges on around its cell',
  gen:(P,r,s)=>{const o={};P.ce.forEach((c,i)=>{if(!P.blk||!P.blk[i])o[i]=c.reduce((x,e)=>x+s[e],0)});return o},
  chk:(P,r,a,b)=>{for(const k in r.c){const t=r.c[k];let on=0,u=0;for(const e of P.ce[k])a[e]==null?u++:on+=a[e];if(on>t||on+u<t){b(k);P.ce[k].forEach(e=>a[e]!=null&&b(e))}}},
- pos:(P,r,k)=>[k%P.n+1.5,(k/P.n|0)+1.5]},
+ pos:(P,r,k)=>P.px[k]},
 cross:{m:'e',...SUMF,d:()=>'A clue is the number of edges crossing its row or column'}};
 const uf=(P,a,pr,o)=>{const p=[...Array(P.N0+1).keys()],f=x=>p[x]==x?x:p[x]=f(p[x]);P.sep.forEach((s,e)=>{if((o||s[0]<P.N0&&s[1]<P.N0)&&!(P.blk&&(P.blk[s[0]]||P.blk[s[1]]))&&pr(a[e]))p[f(s[0])]=f(s[1])});return f};
 Object.assign(R,{
@@ -80,10 +80,10 @@ part:{m:'e',gen:()=>({}),d:r=>`Edges split the grid into regions of ${r.p} cells
 rsz:{m:'e',d:()=>'A clue is the size of the region its cell is in, or 0 if it is outside the loop',
  gen:(P,r,s)=>{const f=uf(P,s,v=>v!==1,1),O=P.N0,z={},o={};for(let i=0;i<O;i++)z[f(i)]=(z[f(i)]||0)+1;for(let i=0;i<O;i++)o[i]=f(i)==f(O)?0:z[f(i)];return o},
  chk:(P,r,a,b)=>{const L=uf(P,a,v=>v===0,1),U=uf(P,a,v=>v!==1,1),sz=[{},{}];[L,U].forEach((f,m)=>{for(let i=0;i<P.N0;i++){const k=f(i);sz[m][k]=(sz[m][k]||0)+1}});
-  for(const k in r.c){const t=r.c[k],i=+k;if(t?L(i)==L(P.N0)||sz[0][L(i)]>t||sz[1][U(i)]<t:U(i)!=U(P.N0))b(k)}},pos:(P,r,k)=>[k%P.n+1.5,(k/P.n|0)+1.5]},
+  for(const k in r.c){const t=r.c[k],i=+k;if(t?L(i)==L(P.N0)||sz[0][L(i)]>t||sz[1][U(i)]<t:U(i)!=U(P.N0))b(k)}},pos:(P,r,k)=>P.px[k]},
 rid:{m:'e',d:()=>'Cells with the same clue are in the same region, different clues in different regions, 0 means outside the loop',
  gen:(P,r,s)=>{const f=uf(P,s,v=>v!==1,1),O=P.N0,id={},o={};let c=0;for(let i=0;i<O;i++){const k=f(i);if(k==f(O))o[i]=0;else{if(!id[k])id[k]=++c;o[i]=id[k]}}return o},
- chk:(P,r,a,b)=>{const L=uf(P,a,v=>v===0,1),U=uf(P,a,v=>v!==1,1),O=P.N0,ks=Object.keys(r.c);for(const i of ks){const t=r.c[i];if(t?L(+i)==L(O):U(+i)!=U(O))b(i);for(const j of ks)if(+i<+j){const u=r.c[j];if(t!=u&&L(+i)==L(+j)||t==u&&t&&U(+i)!=U(+j)){b(i);b(j)}}}},pos:(P,r,k)=>[k%P.n+1.5,(k/P.n|0)+1.5]}});
+ chk:(P,r,a,b)=>{const L=uf(P,a,v=>v===0,1),U=uf(P,a,v=>v!==1,1),O=P.N0,ks=Object.keys(r.c);for(const i of ks){const t=r.c[i];if(t?L(+i)==L(O):U(+i)!=U(O))b(i);for(const j of ks)if(+i<+j){const u=r.c[j];if(t!=u&&L(+i)==L(+j)||t==u&&t&&U(+i)!=U(+j)){b(i);b(j)}}}},pos:(P,r,k)=>P.px[k]}});
 const PAR={sum:()=>pick(['L','R']),adj:()=>({k:pick([4,8]),d:pick([1,2,3])}),nt:()=>pick([4,8]),nbr:()=>({k:pick([4,8]),s:pick([0,1])}),part:()=>pick([5,6,7,8,9]),
  same:h=>{const[lo,hi]=pick([[1,99],[1,1],[2,2]]);return{o:pick(h?['t4','d2']:['t4','d2','kn']),lo,hi}}};
 function check(P,rules,a){CUR=P;const bad=new Set;rules.forEach((r,ri)=>R[r.t].chk(P,r,a,x=>bad.add(typeof x=='string'?ri+'|'+x:x)));return bad}
@@ -93,12 +93,12 @@ function solve(P,rules,giv,max,cap,rand){const a=giv.slice(),free=P.ord.filter(i
  return{cnt,first,over:nodes>cap}}
 function mkReg(P,K,cap){const N=P.N,id=Array(N).fill(-1),sz=Array(K).fill(0);sh([...Array(N).keys()]).slice(0,K).forEach((c,k)=>{id[c]=k;sz[k]=1});
  for(let left=N-K;left;left--){const cd=[];for(let i=0;i<N;i++)if(id[i]<0)for(const j of nb(P.n,i,4))if(id[j]>=0&&sz[id[j]]<cap)cd.push([i,id[j]]);if(!cd.length)return null;const mn=Math.min(...cd.map(c=>sz[c[1]])),[i,k]=pick(cd.filter(c=>sz[c[1]]==mn));id[i]=k;sz[k]++}return id}
-function mkPart(P,X){for(let t=0;t<300;t++){const q=mkPart1(P,X,Math.max(1,Math.floor(P.n*P.n/X)-(t>150?1:0)));if(q)return q}}
-function mkPart1(P,X,K){const n=P.n,N=n*n,id=Array(N).fill(-1),sz=Array(K).fill(0);sh([...Array(N).keys()]).slice(0,K).forEach((c,k)=>{id[c]=k;sz[k]=1});
+function mkPart(P,X){for(let t=0;t<300;t++){const q=mkPart1(P,X,Math.max(1,Math.floor(P.N0/X)-(t>150?1:0)));if(q)return q}}
+function mkPart1(P,X,K){const n=P.n,N=P.N0,id=Array(N).fill(-1),sz=Array(K).fill(0);sh([...Array(N).keys()]).slice(0,K).forEach((c,k)=>{id[c]=k;sz[k]=1});
  for(let left=K*(X-1);left;left--){const cd=[];for(let i=0;i<N;i++)if(id[i]<0)for(const j of nb(n,i,4))if(id[j]>=0&&sz[id[j]]<X)cd.push([i,id[j]]);if(!cd.length)return null;const[i,k]=pick(cd);id[i]=k;sz[k]++}
  return{blk:id.map(x=>x<0),f:P.sep.map(([a,b])=>(a==N?-2:id[a])!=(b==N?-2:id[b])?1:0)}}
-function mkP(n,sp){const m=sp.m,E=m=='e',g=E?'s':sp.g,P={n,m,hex:g!='s'},A=[...Array(n)];CUR=P;
- if(!E){const cs=[];
+function mkP(n,sp){const m=sp.m,E=m=='e',g=sp.g,P={n,m,hex:g!='s'},A=[...Array(n)];CUR=P;
+ {const cs=[];
   if(g=='s')A.forEach((_,r)=>A.forEach((_,c)=>cs.push([c,r])));
   else if(g=='o')A.forEach((_,r)=>A.forEach((_,c)=>cs.push([c-((r-(r&1))>>1),r])));
   else{const s=[3,3,4,4,5][n-5];for(let r=1-s;r<s;r++)for(let q=Math.max(1-s,1-s-r);q<=Math.min(s-1,s-1-r);q++)cs.push([q,r])}
@@ -111,11 +111,14 @@ function mkP(n,sp){const m=sp.m,E=m=='e',g=E?'s':sp.g,P={n,m,hex:g!='s'},A=[...A
    Object.keys(mp).map(Number).sort((a,b)=>a-b).forEach(k=>{const l=mp[k].sort((x,y)=>f==0?P.q[x]-P.q[y]:P.r[x]-P.r[y]);if(l.length>1){P.L.push(l);P.Ld.push([P.px[l[1]][0]-P.px[l[0]][0],P.px[l[1]][1]-P.px[l[0]][1]])}})});
   P.lo=m=='n'?1:0;P.hi=m=='n'?Math.max(...P.L.map(l=>l.length)):1;P.dom=m=='n'?[...Array(P.hi)].map((_,i)=>i+1):[0,1];
   const K=P.hex?Math.ceil(P.N/Math.max(...P.L.map(l=>l.length)))+1:n,cap=P.hex?Math.max(...P.L.map(l=>l.length)):n;if(sp.rules.some(r=>r.t=='reg'||r.t=='sum'&&r.p=='R')){let id;do id=mkReg(P,K,cap);while(!id);P.reg=id;P.G=[...Array(K)].map(()=>[]);id.forEach((k,i)=>P.G[k].push(i))}}
- else{const w=n+1,B=n*w,O=n*n,H=(r,c)=>r*n+c,V=(r,c)=>B+r*w+c;P.N=2*n*w;P.N0=O;P.lo=0;P.hi=1;P.dom=[0,1];P.vb=[0,0,n+2,n+2];P.ord=[];P.ep=[];P.sep=[];P.cor=[];P.ce=[];P.LE=[];P.NC=w*w;
-  for(let r=0;r<=n;r++){for(let c=0;c<n;c++){P.ord.push(H(r,c));P.ep[H(r,c)]=[r*w+c,r*w+c+1];P.sep[H(r,c)]=[r>0?(r-1)*n+c:O,r<n?r*n+c:O]}if(r<n)for(let c=0;c<=n;c++){P.ord.push(V(r,c));P.ep[V(r,c)]=[r*w+c,r*w+c+w];P.sep[V(r,c)]=[c>0?r*n+c-1:O,c<n?r*n+c:O]}}
-  for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){const e=[];if(c)e.push(H(r,c-1));if(c<n)e.push(H(r,c));if(r)e.push(V(r-1,c));if(r<n)e.push(V(r,c));P.cor.push(e)}
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++)P.ce.push([H(r,c),H(r+1,c),V(r,c),V(r,c+1)]);
-  for(let r=0;r<n;r++)P.LE.push(A.concat(0).map((_,c)=>V(r,c)));for(let c=0;c<n;c++)P.LE.push(A.concat(0).map((_,r)=>H(r,c)))}
+ if(E){const pk=p=>Math.round(p[0]*100)+','+Math.round(p[1]*100),cm=new Map,em=new Map,O=P.N;P.N0=O;P.cpx=[];P.ep=[];P.sep=[];P.cor=[];P.ce=P.px.map(()=>[]);
+  P.poly.forEach((pl,i)=>{const ids=pl.map(p=>{const k=pk(p);if(!cm.has(k)){cm.set(k,P.cpx.length);P.cpx.push(p);P.cor.push([])}return cm.get(k)});
+   ids.forEach((c,k)=>{const d=ids[(k+1)%ids.length],key=Math.min(c,d)+','+Math.max(c,d);let e=em.get(key);if(e==null){e=P.ep.length;em.set(key,e);P.ep.push([c,d]);P.sep.push([i,O]);P.cor[c].push(e);P.cor[d].push(e)}else P.sep[e][1]=i;P.ce[i].push(e)})});
+  P.NC=P.cpx.length;P.N=P.ep.length;P.mid=P.ep.map(([a,b])=>[(P.cpx[a][0]+P.cpx[b][0])/2,(P.cpx[a][1]+P.cpx[b][1])/2]);
+  P.ord=[...Array(P.N).keys()].sort((a,b)=>Math.round(P.mid[a][1]*100)-Math.round(P.mid[b][1]*100)||P.mid[a][0]-P.mid[b][0]);
+  const pe={};P.sep.forEach(([a,b],e)=>pe[a+','+b]=pe[b+','+a]=e);
+  P.LE=P.L.map((l,li)=>{const d=P.Ld[li],end=(c,s)=>{const q=[P.px[c][0]+s*d[0]/2,P.px[c][1]+s*d[1]/2],ds=e=>Math.hypot(P.mid[e][0]-q[0],P.mid[e][1]-q[1]);return P.ce[c].reduce((m,e)=>ds(e)<ds(m)?e:m)};
+   const o=[end(l[0],-1)];for(let i=0;i<l.length-1;i++)o.push(pe[l[i]+','+l[i+1]]);o.push(end(l[l.length-1],1));return o})}
  return P}
 function view(Q){const g=Array(Q.P.N).fill(null);Q.rules.forEach(r=>r.c={});Q.items.forEach((it,k)=>{if(Q.act.has(k))it.g!=null?g[it.g]=it.v:Q.rules[it.r].c[it.k]=it.v});Q.giv=g}
 function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x=>({t:x.t,p:x.p,c:{}})),pt=rules.find(r=>r.t=='part');let f;
@@ -126,7 +129,7 @@ function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x
  const Q={P,spec,rules,items,sol:f,act:new Set(items.keys()),p:Array(P.N).fill(null),nt:Array.from({length:P.N},()=>[]),hist:[],fut:[],nm:0};
  for(const k of sh([...Q.act])){if(items[k].fix)continue;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,n<7?1000:n<9?300:150);if(q.cnt!=1||q.over)Q.act.add(k)}
  Q.H=[...Q.act];Q.M=sh(items.map((_,k)=>k).filter(k=>!Q.act.has(k)));return Q}
-function newSpec(){const m=pick(['n','c','e']),g=m=='e'?'s':pick(['s','h','o']);let ts;
+function newSpec(){const m=pick(['n','c','e']),g=pick(['s','h','o']);let ts;
  if(m=='e'){const fam=pick(['loop','part','nocl']),ex=['ecnt','cross'],k=1+Math.random()*3|0;
   if(fam=='loop'){const b=pick(['loops','one','nodead']);if(b!='nodead')ex.push('rsz','rid');ts=[b,...sh(ex).slice(0,k)]}else ts=[fam=='part'?'part':'nocl',...sh(ex).slice(0,k)]}
  else{const pool=Object.keys(R).filter(t=>R[t].m.includes(m));do ts=sh(pool.slice()).slice(0,2+Math.random()*3|0);while(ts.includes('sum')&&ts.includes('vis')||ts.includes('conS')&&(ts.includes('lat')||ts.includes('adj')))}
@@ -147,11 +150,11 @@ function draw(){const P=S.P,n=P.n,a=cur(),bd=check(P,S.rules,a),E=P.m=='e',o=[`<
    pl.forEach((p,k)=>{const q=pl[(k+1)%pl.length],key=[p,q].map(z=>z.map(w=>Math.round(w*20)).join(',')).sort().join('|');(sd[key]=sd[key]||{p,q,ids:[]}).ids.push(P.reg?P.reg[i]:0)})}
   const rg=S.rules.some(r=>r.t=='reg'||r.t=='sum'&&r.p=='R');
   for(const k in sd){const s=sd[k];if(s.ids.length==1||rg&&s.ids[0]!=s.ids[1])o.push(ln(s.p[0],s.p[1],s.q[0],s.q[1]))}}
- else{const xy=e=>P.ep[e].flatMap(c=>[c%(n+1)+1,(c/(n+1)|0)+1]);
-  if(P.blk)P.blk.forEach((z,i)=>z&&o.push(`<rect x=${i%n+1} y=${(i/n|0)+1} width=1 height=1 fill=#000 pointer-events=none />`));
+ else{const xy=e=>P.ep[e].flatMap(c=>P.cpx[c]);
+  if(P.blk)P.blk.forEach((z,i)=>z&&o.push(`<polygon points="${P.poly[i].map(p=>p.join(',')).join(' ')}" fill=#000 pointer-events=none />`));
   for(let e=0;e<P.N;e++){const v=a[e],x=bd.has(e),L=S.giv[e]!=null;o.push(v==1?ln(...xy(e),.1,x?'red':L?'#000':'#666'):v==0?ln(...xy(e),.03,x?'#f66':L?'#000':'#bbb'):ln(...xy(e),.07,'#b8b800'))}
-  for(let c=0;c<(n+1)**2;c++)o.push(`<circle cx=${c%(n+1)+1} cy=${(c/(n+1)|0)+1} r=.05 />`);
-  for(let e=0;e<P.N;e++)if(S.giv[e]==null){const[x1,y1,x2,y2]=xy(e);o.push(`<line data-i=${e} x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=transparent stroke-width=.4 />`)}}
+  P.cpx.forEach(([x,y])=>o.push(`<circle cx=${x} cy=${y} r=.05 />`));
+  for(let e=0;e<P.N;e++)if(S.giv[e]==null){const[x1,y1,x2,y2]=xy(e);o.push(`<line data-i=${e} x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=transparent stroke-width=.3 />`)}}
  S.rules.forEach((r,ri)=>{for(const k in r.c){const[x,y,sm]=R[r.t].pos(P,r,k),e=bd.has(ri+'|'+k);let c=e?'red':'#000';tx(x,y+.02,r.c[k],c,sm==2?.24:sm?.3:.55)}});
  $('g').innerHTML=o.join('')+'</svg>'}
 function ctl(){const P=S.P;let h='';if(P.m=='n'){for(let d=1;d<=P.hi;d++)h+=`<button data-d=${d}>${d}</button>`;h+=`<button id=nm class="${S.nm?'on':''}">✎</button><br>`}
