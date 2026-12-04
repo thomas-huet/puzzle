@@ -162,7 +162,7 @@ function draw(){const P=S.P,n=P.n,a=cur(),bd=check(P,S.rules,a),E=P.m=='e',o=[`<
 function ctl(){const P=S.P;let h='';if(P.m=='n'){for(let d=1;d<=P.hi;d++)h+=`<button data-d=${d}>${d}</button>`;h+=`<button id=nm class="${S.nm?'on':''}">✎</button><br>`}
  $('ctl').innerHTML=h+(S.done?'':`<button id=un ${S.hist.length?'':'disabled'}>↶</button><button id=re ${S.fut.length?'':'disabled'}>↷</button>`)}
 function bot(){$('msg').textContent=S.done&&S.by?'Congratulations!':'';
- $('bot').innerHTML=S.shown||S.done?'<div id=rules><ul>'+S.rules.map(r=>`<li>${R[r.t].d(r,S.P)}</li>`).join('')+'</ul></div>':'';
+ $('bot').innerHTML=(S.shown||S.done?'<div id=rules><ul>'+S.rules.map(r=>`<li>${R[r.t].d(r,S.P)}</li>`).join('')+'</ul></div>':'')+(S.done?'<button id=np2>New puzzle</button>':'');
  $('mb').innerHTML=`<br><button id=rv ${S.shown||S.done?'disabled':''}>Reveal rules</button><button id=ss ${S.done?'disabled':''}>Show solution</button><button id=rs>Restart</button><button id=np>New puzzle</button>`}
 const render=()=>{CUR=S.P;draw();ctl();bot()};
 const snap=()=>JSON.stringify([S.p,S.nt]),load=s=>{[S.p,S.nt]=JSON.parse(s)};
@@ -177,6 +177,7 @@ $('ctl').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return
 $('mb').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.id=='rv')S.shown=1;else if(b.id=='ss'){S.p=S.sol.slice();S.nt=S.nt.map(()=>[]);S.done=1;S.by=0;S.shown=1}
  else if(b.id=='rs'){S.p=S.p.map(()=>null);S.nt=S.nt.map(()=>[]);S.hist=[];S.fut=[];S.done=0;S.by=0;sel=-1}else return go(0);render()};
+$('bot').onclick=e=>{if(e.target.id=='np2')go(0)};
 document.onkeydown=e=>{if(/^[1-9]$/.test(e.key))inp(+e.key);else if((e.key=='Backspace'||e.key=='Delete')&&sel>=0&&!S.done&&S.giv[sel]==null){push();S.p[sel]=null;S.nt[sel]=[];upd()}};
 $('df').onchange=()=>{S.diff=$('df').value;diff();render()};$('sz').onchange=()=>go(1);
 function go(keep){$('g').textContent='…';setTimeout(()=>{const old=S&&S.spec;S=make(+$('sz').value,keep&&old);S.diff=$('df').value;diff();sel=-1;render()},30)}
