@@ -130,8 +130,8 @@ function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x
  for(const k of sh([...Q.act])){if(items[k].fix)continue;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,n<7?1000:n<9?300:150);if(q.cnt!=1||q.over)Q.act.add(k)}
  Q.H=[...Q.act];Q.M=sh(items.map((_,k)=>k).filter(k=>!Q.act.has(k)));return Q}
 function newSpec(){const m=pick(['n','c','e']),g=pick(['s','h','o']);let ts;
- if(m=='e'){const fam=pick(['loop','part','nocl']),ex=['ecnt','cross'],k=1+Math.random()*3|0;
-  if(fam=='loop'){const b=pick(['loops','one','nodead']);if(b!='nodead')ex.push('rsz','rid');ts=[b,...sh(ex).slice(0,k)]}else ts=[fam=='part'?'part':'nocl',...sh(ex).slice(0,k)]}
+ if(m=='e'){const fam=pick(['loop','part','nocl']),k=1+Math.random()*2|0;
+  if(fam=='loop'){const b=pick(['loops','one','nodead']);ts=[b,...sh([pick(b=='nodead'?['ecnt']:['ecnt','rsz','rid']),'cross']).slice(0,k)]}else ts=[fam=='part'?'part':'nocl',...sh(['ecnt','cross']).slice(0,k)]}
  else{const pool=Object.keys(R).filter(t=>R[t].m.includes(m));do ts=sh(pool.slice()).slice(0,2+Math.random()*3|0);while(ts.includes('sum')&&ts.includes('vis')||ts.includes('conS')&&(ts.includes('lat')||ts.includes('adj')))}
  return{m,g,rules:ts.map(t=>({t,p:PAR[t]?PAR[t](g!='s'):null}))}}
 function make(n,spec){let Q;const g=sp=>{for(let t=0;t<2;t++){const q=tryBuild(n,sp);if(q)return q}};const t0=Date.now(),fb={m:'e',g:'s',rules:[{t:'nocl',p:null},{t:'ecnt',p:null}]};if(spec)Q=g(spec);while(!Q)Q=g(Date.now()-t0>6000?fb:newSpec());return Q}
