@@ -19,9 +19,9 @@ ul{margin:4px 0;padding-left:20px;max-width:440px}
 <script>
 const rnd=k=>Math.random()*k|0,sh=a=>{for(let i=a.length;i>1;){const j=rnd(i--);[a[i],a[j]]=[a[j],a[i]]}return a};
 const D={lat:'Numbers in each row and column are all different.',dif:'Orthogonally adjacent numbers differ by at least 2.',sum:'Σ clue: the numbers in that line add up to it.',vis:'Plain clue at a line end: how many numbers can be seen from there (a number is seen if higher than all before it).',ntt:'Active cells never touch, not even by a corner.',bal:'Each row and column has as many active as inactive cells (difference at most one).',con:'All active cells are connected edge to edge.',tri:'No three active cells in a row, in any direction.',num:'A number counts the active cells touching it (8 around on a square grid, 6 on a hexagonal one).',cnt:'# clue: how many cells in that line are active.',rd:'Numbers in each outlined or shaded region are all different.',rs:'Σ in a region’s corner: the numbers in that region add up to it.',rc:'# in a region’s corner: how many cells of that region are active.',dtw:'Touching numbers differ by at most 2.',d2:'Numbers two cells apart in a straight line are different.',lp:'Edges form closed loops: every corner has 0 or 2 edges.',one:'There is a single loop.',noc:'No closed loop is allowed.',cel:'A number in a cell counts how many of its 4 edges are on.',cr:'# beside a row or column: how many edges cross that line.',dne:'Touching numbers (corners included) are all different.',cn2:'Cells holding the same number form one connected group.',sq:'No four cells around a corner (three on a hexagonal grid) are all active.',coi:'All inactive cells are connected edge to edge.',c1:'No corner has exactly one edge.',rid:'A number in a cell is the size of the loop region it lies in, or 0 if it is outside every loop.',rsn:'The edges split the grid into regions that each hold exactly as many cells as the grid is wide.'};
-const P=[['lat','dif','sum','vis','rd','rs','dtw','sam','d2','dne','cn2'],['ntt','bal','con','tri','num','cnt','rc','sq','coi']];const numD=()=>`A number counts the active cells ${HX?'touching it':NP[1]?'touching it, corners included':'sharing an edge with it'}${NP[0]?', plus the cell itself':''}.`;const samD=()=>`Each number has ${['at least one other cell','exactly one other cell','exactly two other cells'][SP[1]]} with the same number ${['touching it','two cells away in a straight line','a knight’s move away'][SP[0]]}.`;let LN=[],S={n:7,d:3},HX=0,REG=null,RGL=[],SP=[0,0],NP=[0,1],EC=[],EN=[];const off=(n,i,t)=>{const r=i/n|0,c=i%n;return(t==1?[[2,0],[-2,0],[0,2],[0,-2]]:[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]).map(([y,x])=>[r+y,c+x]).filter(([y,x])=>y>=0&&y<n&&x>=0&&x<n).map(([y,x])=>y*n+x)};const eo=n=>{const o=[];for(let r=0;r<=n;r++){for(let c=0;c<n;c++)o.push(r*n+c);if(r<n)for(let c=0;c<=n;c++)o.push((n+1)*n+r*(n+1)+c)}return o};
+const P=[['lat','dif','sum','vis','rd','rs','dtw','sam','d2','dne','cn2'],['ntt','bal','con','tri','num','cnt','rc','sq','coi']];const numD=()=>`A number counts the active cells ${HX?'touching it':NP[1]?'touching it, corners included':'sharing an edge with it'}${NP[0]?', plus the cell itself':''}.`;const samD=()=>`Each number has ${['at least one other cell','exactly one other cell','exactly two other cells'][SP[1]]} with the same number ${['touching it','two cells away in a straight line','a knight’s move away'][SP[0]]}.`;let LN=[],S={n:7,d:3},HX=0,REG=null,RGL=[],SP=[0,0],NP=[0,1],EC=[],EN=[],VX=[],CE=[],CD=[],NE=[],CC=[],EO=[],CRX=[];const off=(n,i,t)=>{const r=i/n|0,c=i%n;return(t==1?[[2,0],[-2,0],[0,2],[0,-2]]:[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]]).map(([y,x])=>[r+y,c+x]).filter(([y,x])=>y>=0&&y<n&&x>=0&&x<n).map(([y,x])=>y*n+x)};const eo=n=>{const o=[];for(let r=0;r<=n;r++){for(let c=0;c<n;c++)o.push(r*n+c);if(r<n)for(let c=0;c<=n;c++)o.push((n+1)*n+r*(n+1)+c)}return o};
 const nb=(n,i,dg)=>{const r=i/n|0,c=i%n,o=[];for(let y=-1;y<2;y++)for(let x=-1;x<2;x++){const Y=r+y,X=c+x;if((HX?y!=x:(y||x)&&(dg||!y||!x))&&Y>=0&&Y<n&&X>=0&&X<n)o.push(Y*n+X)}return o};
-function lines(n){LN=[];for(let r=0;r<n;r++)LN.push([...Array(n)].map((_,c)=>r*n+c));for(let c=0;c<n;c++)LN.push([...Array(n)].map((_,r)=>r*n+c));if(HX)for(let k=0;k<2*n-1;k++)LN.push([...Array(n*n).keys()].filter(i=>(i/n|0)+i%n==k));EC=Array.from({length:(n+1)**2},()=>[]);EN=[];for(let e=0;e<2*n*(n+1);e++){const h=e<n*(n+1),f=h?e:e-n*(n+1),r=h?f/n|0:f/(n+1)|0,c=h?f%n:f%(n+1),p=r*(n+1)+c;EN[e]=[p,h?p+1:p+n+1];EN[e].forEach(k=>EC[k].push(e))}}
+function lines(n){LN=[];for(let r=0;r<n;r++)LN.push([...Array(n)].map((_,c)=>r*n+c));for(let c=0;c<n;c++)LN.push([...Array(n)].map((_,r)=>r*n+c));if(HX)for(let k=0;k<2*n-1;k++)LN.push([...Array(n*n).keys()].filter(i=>(i/n|0)+i%n==k));geo(n)}
 // returns set of violating cells (numbers) and clue keys (strings); works on partial grids
 function bad(a,n,m,ru,I){const B=new Set,has=x=>ru.includes(x),add=(...x)=>x.forEach(y=>B.add(y)),N=a.length,mk=g=>{const w=g.filter(c=>c.length).sort((x,y)=>y.length-x.length);if(w.length>1)w.slice(1).forEach(c=>add(...c))};
 if(!m){
@@ -39,12 +39,12 @@ if(has('sam'))for(let i=0;i<N;i++){if(a[i]<1)continue;const q=SP[0]?off(n,i,SP[0
 }else if(m==2){
 if(has('lp'))EC.forEach(L=>{let o=0,u=0;L.forEach(e=>a[e]==1?o++:a[e]<0&&u++);if(o>2||o==1&&!u)add(...L)});
 if(has('c1'))EC.forEach(L=>{let o=0,u=0;L.forEach(e=>a[e]==1?o++:a[e]<0&&u++);if(o==1&&!u)add(...L)});
-if(has('rsn'))for(const[ok,t]of[[e=>e==0,s=>s.size>n],[e=>e!=1,s=>s.size<n]]){const seen=new Set;for(let i=0;i<n*n;i++){if(seen.has(i))continue;const s=fl(a,n,i,ok);s.forEach(x=>seen.add(x));if(t(s))s.forEach(x=>add(...ced(n,x)))}}
-if(has('rid'))for(const i in I.M){const T=I.M[i],r=i/n|0,c=i%n;let o=0,u=0;for(let t=0;t<=c;t++){const e=a[(n+1)*n+r*(n+1)+t];e==1?o++:e<0&&u++}if(!u&&(o%2?T==0:T>0)||T>0&&(fl(a,n,+i,e=>e==0).size>T||fl(a,n,+i,e=>e!=1).size<T))add('M'+i)}
+if(has('rsn'))for(const[ok,t]of[[e=>e==0,s=>s.size>n],[e=>e!=1,s=>s.size<n]]){const seen=new Set;for(let i=0;i<n*n;i++){if(seen.has(i))continue;const s=fl(a,n,i,ok);s.forEach(x=>seen.add(x));if(t(s))s.forEach(x=>add(...CE[x]))}}
+if(has('rid'))for(const i in I.M){const T=I.M[i],r=i/n|0,c=i%n;let o=0,u=0;for(let t=0;t<=c;t++){const e=a[CD[r*n+t]['0,-1']];e==1?o++:e<0&&u++}if(!u&&(o%2?T==0:T>0)||T>0&&(fl(a,n,+i,e=>e==0).size>T||fl(a,n,+i,e=>e!=1).size<T))add('M'+i)}
 if(has('noc')||has('one')){const f=[...EC.keys()],g=k=>f[k]==k?k:f[k]=g(f[k]),cyc=[];a.forEach((v,e)=>{if(v==1){const x=g(EN[e][0]),y=g(EN[e][1]);if(x==y)cyc.push(e);else f[x]=y}});if(has('noc'))add(...cyc);
 if(has('one')){const dg={},cm={};a.forEach((v,e)=>{if(v==1){EN[e].forEach(k=>dg[k]=(dg[k]||0)+1);(cm[g(EN[e][0])]=cm[g(EN[e][0])]||[]).push(e)}});const tot=a.filter(v=>v==1).length;for(const r in cm)if(cm[r].length<tot&&cm[r].every(e=>EN[e].every(k=>dg[k]==2)))add(...cm[r]);if(!a.some(v=>v!=0))add(0)}}
-if(has('cel'))for(const i in I.N){const r=i/n|0,c=i%n,b=(n+1)*n+r*(n+1)+c,q=[i*1,(r+1)*n+c,b,b+1];let o=0,u=0;q.forEach(e=>a[e]==1?o++:a[e]<0&&u++);if(o>I.N[i]||o+u<I.N[i])add('N'+i,...q)}
-if(has('cr'))for(let k=0;k<2*n;k++){const T=I.S[k];if(T==null)continue;const q=[...Array(n+1)].map((_,t)=>k<n?(n+1)*n+k*(n+1)+t:t*n+k-n);let o=0,u=0;q.forEach(e=>a[e]==1?o++:a[e]<0&&u++);if(o>T||o+u<T)add('S'+k,...q)}
+if(has('cel'))for(const i in I.N){const q=CE[i];let o=0,u=0;q.forEach(e=>a[e]==1?o++:a[e]<0&&u++);if(o>I.N[i]||o+u<I.N[i])add('N'+i,...q)}
+if(has('cr'))for(let k=0;k<2*n;k++){const T=I.S[k];if(T==null)continue;const q=CRX[k];let o=0,u=0;q.forEach(e=>a[e]==1?o++:a[e]<0&&u++);if(o>T||o+u<T)add('S'+k,...q)}
 
 }else{
 if(has('ntt'))for(let i=0;i<N;i++)if(a[i]==1)nb(n,i,1).forEach(j=>a[j]==1&&add(i,j));
@@ -58,32 +58,50 @@ if(has('num'))for(const i in I.N){const T=I.N[i];let o=0,u=0;nbs(n,+i).forEach(j
 if(has('cnt'))LN.forEach((L,k)=>{const T=I.S[k];if(T==null)return;let o=0,u=0;L.forEach(i=>a[i]==1?o++:a[i]<0&&u++);if(o>T||o+u<T)add('S'+k,...L)});
 if(has('rc'))RGL.forEach((L,k)=>{const T=I.R[k];if(T==null)return;let o=0,u=0;L.forEach(i=>a[i]==1?o++:a[i]<0&&u++);if(o>T||o+u<T)add('R'+k,...L)});
 }return B}
-function search(n,m,ru,I,max,lim,rn){const a=Array(m==2?2*n*(n+1):n*n).fill(-1);for(const i in I.g)a[i]=I.g[i];const sols=[],free=[],V=m?[0,1]:[...Array(n)].map((_,i)=>i+1);let nodes=0;[...(m==2?eo(n):a.keys())].forEach(i=>a[i]<0&&free.push(i));
+function search(n,m,ru,I,max,lim,rn){const a=Array(m==2?EN.length:n*n).fill(-1);for(const i in I.g)a[i]=I.g[i];const sols=[],free=[],V=m?[0,1]:[...Array(n)].map((_,i)=>i+1);let nodes=0;[...(m==2?EO:a.keys())].forEach(i=>a[i]<0&&free.push(i));
 if(bad(a,n,m,ru,I).size)return{sols,over:0};
 (function go(t){if(t==free.length){sols.push(a.slice());return}const i=free[t];for(const v of rn?sh(V.slice()):V){a[i]=v;nodes++;if(!bad(a,n,m,ru,I).size)go(t+1);if(sols.length>=max||nodes>lim)break}a[i]=-1})(0);
 return{sols,over:nodes>lim}}
 const info=l=>{const I={g:{},S:{},V:{},N:{},R:{},M:{}};l.forEach(c=>I[c.t][c.k]=c.v);return I};
 const nbs=(n,i)=>(NP[1]?nb(n,i,1):nb(n,i,0)).concat(NP[0]?[i]:[]);const cmp=(a,n,pass,tg)=>{const N=a.length,cp=Array(N).fill(0),cs=[];for(let i=0;i<N;i++)if(tg(a[i])&&!cp[i]){const st=[i],mem=[];cp[i]=1;while(st.length){const x=st.pop();if(tg(a[x]))mem.push(x);nb(n,x,0).forEach(j=>{if(pass(a[j])&&!cp[j]){cp[j]=1;st.push(j)}})}cs.push(mem)}return cs};
-const fl=(a,n,s,ok)=>{const sn=new Set([s]),st=[s];while(st.length){const x=st.pop(),r=x/n|0,c=x%n,b=(n+1)*n+r*(n+1)+c;[[x-n,r>0&&ok(a[x])],[x+n,r<n-1&&ok(a[x+n])],[x-1,c>0&&ok(a[b])],[x+1,c<n-1&&ok(a[b+1])]].forEach(([y,t])=>{if(t&&!sn.has(y)){sn.add(y);st.push(y)}})}return sn};
+const fl=(a,n,s,ok)=>{const sn=new Set([s]),st=[s];while(st.length)NE[st.pop()].forEach(([y,e])=>{if(ok(a[e])&&!sn.has(y)){sn.add(y);st.push(y)}});return sn};
 const ced=(n,x)=>{const r=x/n|0,b=(n+1)*n+r*(n+1)+x%n;return[x,x+n,b,b+1]};
+function geo(n){const V=new Map,ek=new Map,cellAt=new Map,S3=Math.sqrt(3),R=v=>Math.round(v*100);VX=[];EN=[];EC=[];CE=[];CD=[];NE=[];CC=[];EO=[];
+const vid=([x,y])=>{const k=R(x)+','+R(y);if(!V.has(k)){V.set(k,VX.length);VX.push([x,y]);EC.push([])}return V.get(k)};
+for(let i=0;i<n*n;i++){const r=i/n|0,c=i%n;CC[i]=HX?[S3*(c+r/2),1.5*r]:[c+.5,r+.5];cellAt.set(R(CC[i][0])+','+R(CC[i][1]),i)}
+for(let i=0;i<n*n;i++){const[cx,cy]=CC[i],P=HX?[0,1,2,3,4,5].map(k=>[cx+Math.cos((k*60-90)*Math.PI/180),cy+Math.sin((k*60-90)*Math.PI/180)]):[[cx-.5,cy-.5],[cx+.5,cy-.5],[cx+.5,cy+.5],[cx-.5,cy+.5]];CE[i]=[];CD[i]={};NE[i]=[];
+P.forEach((p,k)=>{const q=P[(k+1)%P.length],A=vid(p),B=vid(q),key=Math.min(A,B)+'-'+Math.max(A,B);let e=ek.get(key);if(e==null){e=EN.length;ek.set(key,e);EN.push([A,B]);EC[A].push(e);EC[B].push(e)}CE[i].push(e);
+const nx=p[0]+q[0]-cx,ny=p[1]+q[1]-cy,dr=Math.round((ny-cy)/(HX?1.5:1)),dc=Math.round((nx-cx-(HX?S3*dr/2:0))/(HX?S3:1)),j=cellAt.get(R(nx)+','+R(ny));CD[i][dr+','+dc]=e;if(j!=null)NE[i].push([j,e])})}
+const sn=new Set;for(let i=0;i<n*n;i++)CE[i].forEach(e=>{if(!sn.has(e)){sn.add(e);EO.push(e)}});
+CRX=[];for(let k=0;k<2*n;k++){const L=LN[k],[dr,dc]=k<n?[0,1]:[1,0];CRX.push([CD[L[0]][(-dr)+','+(-dc)],...L.map(x=>CD[x][dr+','+dc])])}}
+function svgE(n,I,a,B){const xs=VX.map(p=>p[0]),ys=VX.map(p=>p[1]),x0=Math.min(...xs)-1.3,y0=Math.min(...ys)-1.3,W=Math.max(...xs)+1.3-x0,H=Math.max(...ys)+1.3-y0;
+let s=`<svg viewBox="${x0} ${y0} ${W} ${H}" style="width:min(460px,calc(100vw - 24px))" font-size=".5" text-anchor="middle" fill="currentColor">`;
+const tx=(i,t,k)=>`<text x="${CC[i][0]}" y="${CC[i][1]+.17}" class="${B.has(k)?'x':''}">${t}</text>`;
+for(const i in I.N)s+=tx(i,I.N[i],'N'+i);for(const i in I.M)s+=tx(i,I.M[i],'M'+i);
+for(const k in I.S){const L=LN[k],e=L[L.length-1],d=[CC[L[1]][0]-CC[L[0]][0],CC[L[1]][1]-CC[L[0]][1]];s+=`<text x="${CC[e][0]+d[0]*.95}" y="${CC[e][1]+d[1]*.95+.15}" font-size=".4" class="${B.has('S'+k)?'x':''}">#${I.S[k]}</text>`}
+EN.forEach(([p,q],e)=>{const[x1,y1]=VX[p],[x2,y2]=VX[q],v=S.done==2?S.sol[e]:a[e];
+s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${B.has(e)?'var(--badt)':v==1?'currentColor':'gray'}" stroke-width="${v==1?.12:.03}" stroke-dasharray="${v<0?'.08':''}"/>`;
+if(v==0)s+=`<text x="${(x1+x2)/2}" y="${(y1+y2)/2+.12}" font-size=".35" fill="gray">×</text>`;
+if(!(e in I.g))s+=`<line data-a="cell" data-v="${e}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width=".45" style="cursor:pointer"/>`});
+VX.forEach(([x,y])=>s+=`<circle cx="${x}" cy="${y}" r=".06" pointer-events="none"/>`);return s+'</svg>'}
 function mkReg(n){const N=n*n,g=Array(N).fill(-1),z=Array(n).fill(1);sh([...Array(N).keys()]).slice(0,n).forEach((i,k)=>g[i]=k);for(let t=n;t<N;t++){const c=[];g.forEach((q,i)=>{if(q>=0&&z[q]<n)nb(n,i,0).forEach(j=>g[j]<0&&c.push([j,q]))});if(!c.length)return 0;const[j,q]=c[rnd(c.length)];g[j]=q;z[q]++}return g}
 function pick(m){if(m==2){const s=sh([['lp'],['lp','one'],['noc'],['c1'],['rsn'],['lp','rsn']])[0];return[...s,...sh(s.includes('lp')?['cel','cr','rid']:['cel','cr']).slice(0,1+rnd(2))]}let p;do{p=sh(P[m].slice()).slice(0,2+rnd(3));if(!m&&!p.some(x=>['lat','rd','cn2'].includes(x)))p[0]='lat';if(m&&!p.some(x=>['ntt','bal','con','tri','coi','sq'].includes(x)))p[0]='bal'}while(m&&p.includes('ntt')&&p.includes('con')||!m&&p.includes('lat')&&p.includes('cn2'));return p}
-function make(n,keep){for(;;){const m=keep?keep.m:rnd(3),ru=keep?keep.ru:pick(m);HX=m<2&&!!(keep?keep.hx:rnd(2));SP=keep?keep.sp:[rnd(3),rnd(3)];NP=keep?keep.np:[rnd(2),rnd(2)];if(HX&&SP[0]==2)SP[0]=0;lines(n);REG=null;RGL=[];if(ru.some(x=>x=='rd'||x=='rs'||x=='rc')){const g=mkReg(n);if(!g){keep=0;continue}REG=g;g.forEach((q,i)=>(RGL[q]=RGL[q]||[]).push(i))}
+function make(n,keep){for(;;){const m=keep?keep.m:rnd(3),ru=keep?keep.ru:pick(m);HX=!!(keep?keep.hx:rnd(2));SP=keep?keep.sp:[rnd(3),rnd(3)];NP=keep?keep.np:[rnd(2),rnd(2)];if(HX&&SP[0]==2)SP[0]=0;lines(n);REG=null;RGL=[];if(ru.some(x=>x=='rd'||x=='rs'||x=='rc')){const g=mkReg(n);if(!g){keep=0;continue}REG=g;g.forEach((q,i)=>(RGL[q]=RGL[q]||[]).push(i))}
 const r=search(n,m,ru,info([]),1,20000,1);if(!r.sols.length){keep=0;continue}
 const sol=r.sols[0];if(m==2&&sol.filter(x=>x==1).length<2*n){keep=0;continue}const K=sol.map((v,k)=>({t:'g',k,v}));
 LN.forEach((L,k)=>{if(k>=2*n)return;if(ru.includes('sum')||ru.includes('cnt'))K.push({t:'S',k,v:L.reduce((s,i)=>s+sol[i],0)});
 if(ru.includes('vis'))[0,1].forEach(d=>{let h=0,c=0;(d?[...L].reverse():L).forEach(i=>{if(sol[i]>h){h=sol[i];c++}});K.push({t:'V',k:k*2+d,v:c})})});
 if(ru.includes('num'))sol.forEach((_,k)=>K.push({t:'N',k,v:nbs(n,k).reduce((s,j)=>s+sol[j],0)}));
 RGL.forEach((L,k)=>{if(ru.includes('rs')||ru.includes('rc'))K.push({t:'R',k,v:L.reduce((s,i)=>s+sol[i],0)})});
-if(ru.includes('cel'))for(let k=0;k<n*n;k++){const r=k/n|0,c=k%n,b=(n+1)*n+r*(n+1)+c;K.push({t:'N',k,v:[k,(r+1)*n+c,b,b+1].reduce((s,e)=>s+sol[e],0)})}
-if(ru.includes('rid'))for(let k=0;k<n*n;k++){const s=fl(sol,n,k,e=>e!=1),r=k/n|0;let o=0;for(let t=0;t<=k%n;t++)o+=sol[(n+1)*n+r*(n+1)+t];K.push({t:'M',k,v:o%2?s.size:0})}
-if(ru.includes('cr'))for(let k=0;k<2*n;k++)K.push({t:'S',k,v:[...Array(n+1)].map((_,t)=>k<n?(n+1)*n+k*(n+1)+t:t*n+k-n).reduce((s,e)=>s+sol[e],0)});
-const act=new Set(K);for(const c of sh(K.slice())){act.delete(c);const q=search(n,m,ru,info([...act]),2,1500,0);if(!(q.sols.length==1&&!q.over))act.add(c)}
+if(ru.includes('cel'))for(let k=0;k<n*n;k++){K.push({t:'N',k,v:CE[k].reduce((s,e)=>s+sol[e],0)})}
+if(ru.includes('rid'))for(let k=0;k<n*n;k++){const s=fl(sol,n,k,e=>e!=1),r=k/n|0;let o=0;for(let t=0;t<=k%n;t++)o+=sol[CD[r*n+t]['0,-1']];K.push({t:'M',k,v:o%2?s.size:0})}
+if(ru.includes('cr'))for(let k=0;k<2*n;k++)K.push({t:'S',k,v:CRX[k].reduce((s,e)=>s+sol[e],0)});
+const act=new Set(K);for(const c of sh(K.slice())){act.delete(c);const q=search(n,m,ru,info([...act]),2,m==2?600:1500,0);if(!(q.sols.length==1&&!q.over))act.add(c)}
 const kept=sh(K.filter(c=>act.has(c))),rem=sh(K.filter(c=>!act.has(c)));
 return{m,ru,sol,L:[...kept,...rem],h:kept.length,hx:HX,sp:SP,np:NP}}}
-function start(n,keep){S.busy=1;S.n=n;document.getElementById('app').innerHTML='<p>Generating…</p>';setTimeout(()=>{const g=make(n,keep);Object.assign(S,g,{n,p:Array(g.m==2?2*n*(n+1):n*n).fill(-1),show:0,done:0,sel:-1,busy:0});S.hist=[S.p.slice()];S.hi=0;draw()},30)}
+function start(n,keep){S.busy=1;S.n=n;document.getElementById('app').innerHTML='<p>Generating…</p>';setTimeout(()=>{const g=make(n,keep);Object.assign(S,g,{n,p:Array(g.m==2?EN.length:n*n).fill(-1),show:0,done:0,sel:-1,busy:0});S.hist=[S.p.slice()];S.hi=0;draw()},30)}
 const vis=()=>S.L.slice(0,Math.min(S.L.length,S.h*S.d));
-function gridHtml(n,m,I,a,B,cl,sl){
+function gridHtml(n,m,I,a,B,cl,sl){if(m==2)return svgE(n,I,a,B);
 if(m==2){let s=`<svg viewBox="-1 -1 ${n+2} ${n+2}" style="width:min(460px,calc(100vw - 24px))" font-size=".5" text-anchor="middle" fill="currentColor">`;
 for(let i=0;i<n*n;i++)if(I.N[i]!=null)s+=`<text x="${i%n+.5}" y="${(i/n|0)+.7}" class="${B.has('N'+i)?'x':''}">${I.N[i]}</text>`;
 for(let i=0;i<n*n;i++)if(I.M[i]!=null)s+=`<text x="${i%n+.5}" y="${(i/n|0)+.7}" class="${B.has('M'+i)?'x':''}">${I.M[i]}</text>`;
