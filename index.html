@@ -14,6 +14,7 @@ button,select{font:inherit;background:#e9e9e9;border:1px solid #000;padding:6px 
 button.on{background:#999}button:disabled{color:#999;border-color:#999}
 svg{width:min(96vw,560px);height:auto;touch-action:manipulation;user-select:none}
 circle,text{pointer-events:none}
+@keyframes blink{0%,50%,100%{opacity:1}25%,75%{opacity:0}}
 #rules{text-align:left;display:inline-block;margin:8px}#msg{font-weight:bold;margin:6px}
 </style></head><body>
 <details><summary>Menu</summary>Difficulty <select id=df><option>easy<option selected>medium<option>hard</select>
@@ -151,10 +152,11 @@ const ln=(a,b,c,d,w=.08,k='#000')=>`<line x1=${a} y1=${b} x2=${c} y2=${d} stroke
 function draw(){const P=S.P,n=P.n,a=cur(),bd=check(P,S.rules,a),E=P.m=='e',o=[`<svg viewBox="${P.vb.join(' ')}" text-anchor=middle dominant-baseline=central font-family=sans-serif>`];
  const tx=(x,y,t,c,z)=>o.push(`<text x=${x} y=${y} font-size=${z} fill="${c}" stroke=#dcd9db stroke-width=.025 paint-order=stroke stroke-linejoin=round>${t}</text>`);
  if(!E){const sd={};
-  for(let i=0;i<P.N;i++){const[x,y]=P.px[i],v=a[i],g=S.giv[i]!=null,e=bd.has(i),pl=P.poly[i];let f=sel==i?'#fff':'none';
+  for(let i=0;i<P.N;i++){const[x,y]=P.px[i],v=a[i],g=S.giv[i]!=null,e=bd.has(i),pl=P.poly[i];let f=sel==i&&!S.nm?'#fff':'none';
    if(P.m=='c'&&v==1)f=e?'#f44':g?'#333':'#aaa';
    o.push(`<polygon data-i=${i} points="${pl.map(p=>p.join(',')).join(' ')}" fill="${f}" stroke=#000 stroke-width=.02 pointer-events=all />`);
-   if(P.m=='c'&&v==0)o.push(`<circle cx=${x} cy=${y} r=${g?.12:.08} fill="${e?'#f44':g?'#000':'#888'}" />`);
+   if(P.m=='c'&&v==0){const m=pl.length,h=m>>1,k=e?'#f44':g?'#000':'#888',w=g?.04:.025;let ds=[...Array(m%2?m:h).keys()].map(j=>[pl[j],pl[(j+h)%m]]);if(m==6){const hit=(dx,dy)=>{let b=1e9;for(let q=0;q<m;q++){const A=pl[q],B=pl[(q+1)%m],ex=B[0]-A[0],ey=B[1]-A[1],den=dx*ey-dy*ex;if(!den)continue;const t=((A[0]-x)*ey-(A[1]-y)*ex)/den,u=((A[0]-x)*dy-(A[1]-y)*dx)/den;if(t>0&&u>=0&&u<=1&&t<b)b=t}return[x+dx*b,y+dy*b]};ds=[[hit(.7071,.7071),hit(-.7071,-.7071)],[hit(.7071,-.7071),hit(-.7071,.7071)]]}ds.forEach(([A,B])=>o.push(ln(A[0],A[1],B[0],B[1],w,k)))}
+   if(P.m=='n'&&sel==i&&S.nm){const xs=pl.map(p=>p[0]),ys=pl.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys);o.splice(1,0,`<clipPath id=sc><polygon points=\"${pl.map(p=>p.join(',')).join(' ')}\" /></clipPath><rect clip-path=url(#sc) x=${x0} y=${y0} width=${(Math.max(...xs)-x0)/2} height=${(Math.max(...ys)-y0)/2} fill=#fff pointer-events=none />`)}
    if(P.m=='n'){if(v!=null)tx(x,y+.02,v,e?'red':g?'#000':'#080',.6);else S.nt[i].forEach(d=>tx(x+((d-1)%3-1)*.28,y+(((d-1)/3|0)-1)*.28,d,'#55c',.26))}
    pl.forEach((p,k)=>{const q=pl[(k+1)%pl.length],key=[p,q].map(z=>z.map(w=>Math.round(w*20)).join(',')).sort().join('|');(sd[key]=sd[key]||{p,q,ids:[]}).ids.push(P.reg?P.reg[i]:0)})}
   const rg=S.rules.some(r=>r.t=='reg'||r.t=='sum'&&r.p=='R');
@@ -166,7 +168,7 @@ function draw(){const P=S.P,n=P.n,a=cur(),bd=check(P,S.rules,a),E=P.m=='e',o=[`<
   for(let e=0;e<P.N;e++)if(S.giv[e]==null){const[x1,y1,x2,y2]=xy(e);o.push(`<line data-i=${e} x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=transparent stroke-width=.3 />`)}}
  S.rules.forEach((r,ri)=>{for(const k in r.c){const[x,y,sm]=R[r.t].pos(P,r,k),e=bd.has(ri+'|'+k);let c=e?'red':'#000';tx(x,y+.02,r.c[k],c,sm==2?.24:sm?.3:.55)}});
  $('g').innerHTML=o.join('')+'</svg>'}
-function ctl(){const P=S.P;let h='';if(P.m=='n'){for(let d=1;d<=P.hi;d++)h+=`<button data-d=${d}>${d}</button>`;h+=`<button id=nm class="${S.nm?'on':''}">✎</button><br>`}
+function ctl(){const P=S.P;let h='';if(P.m=='n'){for(let d=1;d<=P.hi;d++)h+=`<button data-d=${d}>${d}</button>`;h+=`<button id=er>⌫</button><button id=nm class="${S.nm?'on':''}">✎</button><br>`}
  $('ctl').innerHTML=h+(S.done?'':`<button id=un ${S.hist.length?'':'disabled'}>↶</button><button id=re ${S.fut.length?'':'disabled'}>↷</button>`)}
 function bot(){$('msg').textContent=S.done&&S.by?'Congratulations!':'';
 	$('bot').innerHTML=(S.shown||S.done?'<div id=rules><ul>'+S.rules.map(r=>`<li>${R[r.t].d(r,S.P)}</li>`).join('')+'</ul></div>':'')+(S.done?'<br/><button id=np2>New puzzle</button>':'');
@@ -175,17 +177,18 @@ const render=()=>{CUR=S.P;draw();ctl();bot()};
 const snap=()=>JSON.stringify([S.p,S.nt]),load=s=>{[S.p,S.nt]=JSON.parse(s)};
 const push=()=>{S.hist.push(snap());S.fut=[]};
 function win(){const P=S.P,a=cur().map(v=>v==null&&P.m!='n'?0:v);return!a.includes(null)&&!check(P,S.rules,a).size}
-function upd(){if(!S.done&&win()){S.done=1;S.by=1}render()}
-function inp(d){if(S.done||sel<0||S.giv[sel]!=null)return;push();if(S.nm&&S.p[sel]==null){const t=S.nt[sel],k=t.indexOf(d);k<0?t.push(d):t.splice(k,1)}else{S.p[sel]=S.p[sel]==d?null:d;S.nt[sel]=[]}upd()}
+function upd(){const w=!S.done&&win();if(w){S.done=1;S.by=1}render();if(w)$('g').firstChild.style.animation='blink 1s linear 1'}
+function erase(){if(S.done||sel<0||S.giv[sel]!=null||S.p[sel]==null&&!S.nt[sel].length)return;push();S.p[sel]=null;S.nt[sel]=[];upd()}
+function inp(d){if(S.done||sel<0||S.giv[sel]!=null)return;if(!S.nm)push();if(S.nm){if(S.p[sel]!=null)return;push();const t=S.nt[sel],k=t.indexOf(d);k<0?t.push(d):t.splice(k,1)}else{S.p[sel]=S.p[sel]==d?null:d;S.nt[sel]=[]}upd()}
 $('g').onclick=e=>{if(S.done)return;const t=e.target.closest('[data-i]');if(!t)return;const i=+t.dataset.i;if(S.giv[i]!=null)return;
- if(S.P.m=='n'){sel=sel==i?-1:i;draw()}else{push();S.p[i]=S.p[i]==null?1:S.p[i]==1?0:null;upd()}};
-$('ctl').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.d)inp(+b.dataset.d);else if(b.id=='nm'){S.nm^=1;ctl()}
+ if(S.P.m=='n'){if(sel==i){S.nm^=1;ctl()}else sel=i;draw()}else{push();S.p[i]=S.p[i]==null?1:S.p[i]==1?0:null;upd()}};
+$('ctl').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.d)inp(+b.dataset.d);else if(b.id=='er')erase();else if(b.id=='nm'){S.nm^=1;ctl();draw()}
  else if(b.id=='un'&&S.hist.length&&!S.done){S.fut.push(snap());load(S.hist.pop());upd()}else if(b.id=='re'&&S.fut.length&&!S.done){S.hist.push(snap());load(S.fut.pop());upd()}};
 $('mb').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.id=='rv')S.shown=1;else if(b.id=='ss'){S.p=S.sol.slice();S.nt=S.nt.map(()=>[]);S.done=1;S.by=0;S.shown=1}
  else if(b.id=='rs'){S.p=S.p.map(()=>null);S.nt=S.nt.map(()=>[]);S.hist=[];S.fut=[];S.done=0;S.by=0;sel=-1}else return go(0);render()};
 $('bot').onclick=e=>{if(e.target.id=='np2')go(0)};
-document.onkeydown=e=>{if(/^[1-9]$/.test(e.key))inp(+e.key);else if((e.key=='Backspace'||e.key=='Delete')&&sel>=0&&!S.done&&S.giv[sel]==null){push();S.p[sel]=null;S.nt[sel]=[];upd()}};
+document.onkeydown=e=>{if(/^[1-9]$/.test(e.key))inp(+e.key);else if((e.key=='Backspace'||e.key=='Delete')){erase()}};
 $('df').onchange=()=>{S.diff=$('df').value;diff();render()};$('sz').onchange=()=>go(1);
 function go(keep){$('g').textContent='…';setTimeout(()=>{const old=S&&S.spec;S=make(+$('sz').value,keep&&old);S.diff=$('df').value;diff();sel=-1;render()},30)}
 go(0);
