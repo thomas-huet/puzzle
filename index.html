@@ -26,8 +26,8 @@ const sh=a=>{for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a
 let CUR;const HX=[[0,1],[1,0],[1,-1],[0,-1],[-1,0],[-1,1]],dirs=()=>CUR.hex?HX:D8;
 const at=(n,i,dr,dc)=>{if(CUR.hex){const j=CUR.idx.get((CUR.q[i]+dc+40)*100+CUR.r[i]+dr+40);return j==null?-1:j}const y=(i/n|0)+dr,x=i%n+dc;return y>=0&&y<n&&x>=0&&x<n?y*n+x:-1};
 const D8=[[0,1],[1,0],[0,-1],[-1,0],[1,1],[1,-1],[-1,1],[-1,-1]],KN=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
-const OFF={t4:D8.slice(0,4),d2:D8.slice(0,4).map(d=>d.map(x=>2*x)),kn:KN};const offs=o=>CUR.hex?(o=='d2'?HX.map(d=>d.map(x=>2*x)):HX):OFF[o];
-const nb=(n,i,k,o=CUR.hex?HX:D8.slice(0,k))=>o.map(d=>at(n,i,...d)).filter(j=>j>=0);
+const OFF={t4:D8.slice(0,4),d2:D8.slice(0,4).map(d=>d.map(x=>2*x)),kn:KN};const HX2=HX.map(d=>d.map(x=>2*x)),offs=o=>CUR.hex?(o=='d2'?HX2:HX):OFF[o];
+const D4=D8.slice(0,4),nb=(n,i,k,o=CUR.hex?HX:k==4?D4:k==8?D8:D8.slice(0,k))=>{const c=CUR._nb||(CUR._nb=new Map);let t=c.get(o);if(!t)c.set(o,t=[]);return t[i]||(t[i]=o.map(d=>at(n,i,...d)).filter(j=>j>=0))};
 const ec=(P,key)=>{const l=P.L[+key.slice(1)];return key[0]=='a'?l:l.slice().reverse()};
 const endp=(P,l,e)=>{const g=P.L[l],d=P.Ld[l],[x,y]=P.px[e=='a'?g[0]:g[g.length-1]],s=(e=='a'?-1:1)*(P.hex?.78:1);return[x+s*d[0],y+s*d[1],P.hex?2:0]};
 const dup=(G,a,b)=>{for(const g of G){const s={};for(const i of g){const v=a[i];if(v==null)continue;if(v in s){b(i);b(s[v])}s[v]=i}}};
@@ -65,7 +65,7 @@ n3:{m:'c',gen:()=>({}),d:()=>'No three active cells in a straight line of neighb
  chk:(P,r,a,b)=>{for(let i=0;i<P.N;i++)for(const[x,y]of CUR.hex?HX.slice(0,3):[[0,1],[1,0],[1,1],[1,-1]]){const j=at(P.n,i,x,y),k=at(P.n,i,2*x,2*y);if(j>=0&&k>=0&&a[i]==1&&a[j]==1&&a[k]==1){b(i);b(j);b(k)}}}},
 nbr:{m:'c',d:r=>`A clue is the number of active cells among its ${CUR.hex?6:r.p.k==4?4:8} neighbors${r.p.s?' and itself':''}`,
  gen:(P,r,s)=>{const o={};for(let i=0;i<P.N;i++)o[i]=nb(P.n,i,r.p.k).reduce((x,j)=>x+s[j],r.p.s?s[i]:0);return o},
- chk:(P,r,a,b)=>{for(const k in r.c){const t=r.c[k],o=nb(P.n,+k,r.p.k);if(r.p.s)o.push(+k);let on=0,u=0;for(const j of o)a[j]==null?u++:on+=a[j];if(on>t||on+u<t){b(k);o.forEach(j=>a[j]!=null&&b(j))}}},
+ chk:(P,r,a,b)=>{for(const k in r.c){const t=r.c[k],o=nb(P.n,+k,r.p.k).slice();if(r.p.s)o.push(+k);let on=0,u=0;for(const j of o)a[j]==null?u++:on+=a[j];if(on>t||on+u<t){b(k);o.forEach(j=>a[j]!=null&&b(j))}}},
  pos:(P,r,k)=>P.px[k]},
 loops:{m:'e',gen:()=>({}),d:()=>'Edges form loops: every corner has 0 or 2 edges',
  chk:(P,r,a,b)=>{for(const c of P.cor){let on=0,u=0;for(const e of c)a[e]==null?u++:on+=a[e];if(on>2||on==1&&!u)c.forEach(e=>a[e]==1&&b(e))}}},
@@ -95,7 +95,34 @@ rid:{m:'e',d:()=>'Cells with the same clue are in the same region, different clu
 const PAR={sum:()=>pick(['L','R']),adj:()=>({k:pick([4,8]),d:pick([1,2,3])}),nt:()=>pick([4,8]),nbr:()=>({k:pick([4,8]),s:pick([0,1])}),part:()=>pick([5,6,7,8,9]),
  same:h=>{const[lo,hi]=pick([[1,99],[1,1],[2,2]]);return{o:pick(h?['t4','d2']:['t4','d2','kn']),lo,hi}}};
 function check(P,rules,a){CUR=P;const bad=new Set;rules.forEach((r,ri)=>R[r.t].chk(P,r,a,x=>bad.add(typeof x=='string'?ri+'|'+x:x)));return bad}
-function solve(P,rules,giv,max,cap,rand){const a=giv.slice(),free=P.ord.filter(i=>a[i]==null);let cnt=0,nodes=0,first=null;
+function peers(P){if(P._pe)return P._pe;const n=P.n,N=P.N,pe=[];for(let i=0;i<N;i++)pe.push(new Set);
+ const grp=g=>g.forEach(l=>l.forEach(i=>l.forEach(j=>j!=i&&pe[i].add(j))));grp(P.L);if(P.G)grp(P.G);
+ for(let i=0;i<N;i++){for(const o of[nb(n,i,8),nb(n,i,0,offs('d2'))].concat(P.hex?[]:[nb(n,i,0,offs('kn'))]))for(const j of o)pe[i].add(j)}
+ return P._pe=pe.map(s=>[...s])}
+const LOC={
+ lat:(P,r,a,j)=>{const v=a[j];for(const l of P._ln[j])for(const k of l)if(k!=j&&a[k]===v)return true;return false},
+ reg:(P,r,a,j)=>{const v=a[j];for(const k of P.G[P.reg[j]])if(k!=j&&a[k]===v)return true;return false},
+ adj:(P,r,a,j)=>{const{k,d}=r.p;for(const u of nb(P.n,j,k))if(a[u]!=null){const x=Math.abs(a[j]-a[u]);if(d==1&&!x||d==2&&x<2||d==3&&x>2)return true}return false},
+ two:(P,r,a,j)=>{for(const[x,y]of dirs()){const u=at(P.n,j,2*x,2*y);if(u>=0&&a[u]===a[j])return true}return false},
+ same:(P,r,a,j)=>{const{o,lo,hi}=r.p,of=offs(o),ns=nb(P.n,j,0,of);for(const i of[j,...ns]){const v=a[i];if(v==null)continue;let c=0,u=0;for(const x of nb(P.n,i,0,of)){if(a[x]==null)u++;else if(a[x]==v)c++}if(c>hi||c+u<lo)return true}return false}};
+function lines(P){if(!P._ln){P._ln=Array.from({length:P.N},()=>[]);P.L.forEach(l=>l.forEach(i=>P._ln[i].push(l)))}}
+function solveN(P,rules,giv,max,budget,rand,ms){CUR=P;lines(P);const N=P.N,hi=P.hi,full=(1<<hi)-1,pe=peers(P),pc=m=>{let c=0;while(m){m&=m-1;c++}return c},t0=Date.now();
+ let a=giv.slice(),dm=new Int32Array(N),cnt=0,work=0,first=null,over=false;
+ for(let i=0;i<N;i++)dm[i]=a[i]==null?full:0;
+ const ok=()=>{if(++work>budget||(work&127)==0&&Date.now()-t0>ms)over=true;return!check(P,rules,a).size};
+ let fl=0;const fb=()=>{fl=1},viol=j=>{for(const r of rules){const f=LOC[r.t];if(f){if(f(P,r,a,j))return true}else if(r.t!='conS'){fl=0;R[r.t].chk(P,r,a,fb);if(fl)return true}}return false},
+ okL=j=>{if(++work>budget||(work&255)==0&&Date.now()-t0>ms)over=true;return!viol(j)};
+ const probe=i=>{let m=dm[i],r=0;for(let v=1;v<=hi&&!over;v++)if(m>>(v-1)&1){a[i]=v;if(okL(i))r|=1<<(v-1)}a[i]=null;return r};
+ const prop=q=>{const inq=new Set(q);while(q.length&&!over){const j=q.pop();inq.delete(j);if(a[j]!=null)continue;const m=probe(j);if(!m)return false;dm[j]=m;if(!(m&(m-1))){a[j]=31-Math.clz32(m)+1;for(const k of pe[j])if(a[k]==null&&!inq.has(k)){inq.add(k);q.push(k)}}}return!over};
+ const rec=()=>{let b=-1,bc=99;for(let i=0;i<N;i++)if(a[i]==null){const c=pc(dm[i]);if(c<bc){bc=c;b=i}}
+  if(b<0){if(ok()){cnt++;if(!first)first=a.slice()}return}
+  const vs=[];for(let v=1;v<=hi;v++)if(dm[b]>>(v-1)&1)vs.push(v);if(rand)sh(vs);
+  for(const v of vs){if(over)return;const sa=a.slice(),sd=dm.slice();a[b]=v;dm[b]=1<<(v-1);
+   if(ok()&&prop(pe[b].filter(k=>a[k]==null)))rec();a=sa;dm.set(sd);if(cnt>=max||over)return}};
+ const free=[];for(let i=0;i<N;i++)if(a[i]==null)free.push(i);
+ if(prop(free))rec();return{cnt,first,over}}
+function solve(P,rules,giv,max,cap,rand){if(P.m=='n'){if(!rand)return solveN(P,rules,giv,max,cap*250,0,700);const t0=Date.now();let r;for(let t=0;t<80&&Date.now()-t0<1500;t++){r=solveN(P,rules,giv,max,P.N*P.hi*40,1,400);if(r.first||!r.over)return r}return r}return solveOld(P,rules,giv,max,cap,rand)}
+function solveOld(P,rules,giv,max,cap,rand){const a=giv.slice(),free=P.ord.filter(i=>a[i]==null);let cnt=0,nodes=0,first=null;
  (function go(k){if(nodes>cap||cnt>=max)return;if(k==free.length){cnt++;if(!first)first=a.slice();return}
   const i=free[k];for(const v of rand?sh(P.dom.slice()):P.dom){a[i]=v;nodes++;if(!check(P,rules,a).size)go(k+1);if(cnt>=max||nodes>cap)break}a[i]=null})(0);
  return{cnt,first,over:nodes>cap}}
