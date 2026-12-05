@@ -136,7 +136,7 @@ function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x
  rules.forEach((r,ri)=>{const c=R[r.t].gen(P,r,f);for(const k in c)items.push({r:ri,k,v:c[k]})});
  const Q={P,spec,rules,items,sol:f,act:new Set(items.keys()),p:Array(P.N).fill(null),nt:Array.from({length:P.N},()=>[]),hist:[],fut:[],nm:0};
  const lim=Math.floor(P.N/2),gc=()=>[...Q.act].filter(k=>items[k].g!=null).length;
- for(const c of[1,4]){if(c>1&&gc()<=lim)break;const cap=(n<7?1000:n<9?300:150)*c;for(const k of sh([...Q.act])){if(items[k].fix||c>1&&items[k].g==null)continue;if(c>1&&gc()<=lim)break;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,cap);if(q.cnt!=1||q.over)Q.act.add(k)}}
+ for(const c of[1,4]){if(c>1&&gc()<=lim)break;const cap=(n<7?1000:n<9?300:150)*c;for(const k of sh([...Q.act]).sort((x,y)=>(items[x].g==null)-(items[y].g==null))){if(items[k].fix||c>1&&items[k].g==null)continue;if(c>1&&gc()<=lim)break;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,cap);if(q.cnt!=1||q.over)Q.act.add(k)}}
  if(gc()>lim)return;
  Q.H=[...Q.act];Q.M=sh(items.map((_,k)=>k).filter(k=>!Q.act.has(k)));return Q}
 function redundant(sp){const hx=sp.g!='s',f=t=>sp.rules.find(r=>r.t==t),nt=f('nt'),ad=f('adj'),sm=f('same'),lat=f('lat');
