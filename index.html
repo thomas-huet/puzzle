@@ -106,9 +106,9 @@ visI:{m:'c',d:()=>'A clue is the number of inactive cells visible from its cell,
  gen:(P,r,s)=>{const o={};for(let i=0;i<P.N;i++)if(s[i]===0)o[i]=visC(P,s,i)[0];return o},
  chk:(P,r,a,b)=>{for(const k in r.c){const[lo,hi]=visC(P,a,+k),t=r.c[k];if(a[k]===1||t<lo||t>hi){b(k);a[k]===1&&b(+k)}}},pos:(P,r,k)=>P.px[k]},
 hit:{m:'c',fix:1,d:()=>`Inactive cells in the same ${CUR.hex?'line':'row or column'} must have different numbers`,
- gen:(P,r,s)=>{lines(P);const N=P.N;for(let t=0;t<400;t++){const v=Array(N).fill(0);let ok=1;for(const i of sh([...Array(N).keys()]))if(s[i]===0){const u=new Set,c=[];for(const l of P._ln[i])for(const j of l)if(v[j])u.add(v[j]);for(let x=1;x<=P.hi;x++)if(!u.has(x))c.push(x);if(!c.length){ok=0;break}v[i]=pick(c)}
-  if(!ok)continue;for(let i=0;i<N;i++)if(s[i]!==0){const c=[];for(const l of P._ln[i])for(const j of l)if(s[j]===0)c.push(v[j]);v[i]=c.length?pick(c):1+Math.random()*P.hi|0}
-  const o={};v.forEach((x,i)=>o[i]=x);return o}return{}},
+ gen:(P,r,s)=>{lines(P);const N=P.N,D=Math.max(...P.L.map(l=>l.length))+(CUR.hex?2:0);for(let t=0;t<400;t++){const v=Array(N).fill(0);let ok=1;for(const i of sh([...Array(N).keys()]))if(s[i]===0){const u=new Set,c=[];for(const l of P._ln[i])for(const j of l)if(v[j])u.add(v[j]);for(let x=1;x<=D;x++)if(!u.has(x))c.push(x);if(!c.length){ok=0;break}v[i]=pick(c)}
+  if(!ok)continue;for(let i=0;i<N;i++)if(s[i]!==0){const c=[];for(const l of P._ln[i])for(const j of l)if(s[j]===0)c.push(v[j]);v[i]=c.length?pick(c):1+Math.random()*D|0}
+  const o={};v.forEach((x,i)=>o[i]=x);return o}return null},
  chk:(P,r,a,b)=>{for(const g of P.L){const sn={};for(const i of g){const v=r.c[i];if(a[i]!==0||v==null)continue;if(v in sn){b(i);b(sn[v]);b(''+i);b(''+sn[v])}else sn[v]=i}}},pos:(P,r,k)=>P.px[k]},
 ssz:{m:'n',gen:()=>({}),d:()=>'Equal numbers form regions whose size is that number; regions with the same number do not touch',
  chk:(P,r,a,b)=>{const N=P.N,lab=new Int32Array(N).fill(-1),cs=[];for(let s=0;s<N;s++){if(a[s]==null||lab[s]>=0)continue;const v=a[s],c=cs.length,st=[s],m=[];lab[s]=c;while(st.length){const x=st.pop();m.push(x);for(const y of nb(P.n,x,4))if(a[y]===v&&lab[y]<0){lab[y]=c;st.push(y)}}cs.push([v,m]);if(m.length>v)m.forEach(b)}
@@ -205,7 +205,7 @@ function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x
  if(pt){const q=mkPart(P,pt.p);if(!q)return;f=q.f;P.blk=q.blk}else if(has('sym')||has('rect')||has('psz'))f=mkRegions(P,has('sym')?'sym':has('rect')?'rect':'rnd');else f=solve(P,rules,Array(P.N).fill(null),1,n>7?1000:3000,1).first;
  if(!f||!pt&&spec.m!='n'&&f.reduce((x,y)=>x+y,0)<(spec.m=='e'?4:n))return;
  const items=f.map((v,i)=>({g:i,v}));if(pt)items.forEach(it=>{if(P.sep[it.g].some(c=>P.blk[c]))it.fix=1});
- rules.forEach((r,ri)=>{const c=R[r.t].gen(P,r,f);for(const k in c)items.push({r:ri,k,v:c[k],fix:R[r.t].fix})});
+ let nog=0;rules.forEach((r,ri)=>{const c=R[r.t].gen(P,r,f);if(!c||R[r.t].fix&&!Object.keys(c).length){nog=1;return}for(const k in c)items.push({r:ri,k,v:c[k],fix:R[r.t].fix})});if(nog)return;
  const Q={P,spec,rules,items,sol:f,act:new Set(items.keys()),p:Array(P.N).fill(null),nt:Array.from({length:P.N},()=>[]),hist:[],fut:[],nm:0};
  const lim=Math.floor(P.N/2),gc=()=>[...Q.act].filter(k=>items[k].g!=null).length;
  for(const c of[1,4]){if(c>1&&gc()<=lim)break;const cap=(n<7?1000:n<9?300:150)*c;for(const k of sh([...Q.act]).sort((x,y)=>(items[x].g==null)-(items[y].g==null))){if(items[k].fix||c>1&&items[k].g==null)continue;if(c>1&&gc()<=lim)break;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,cap);if(q.cnt!=1||q.over)Q.act.add(k)}}
@@ -218,7 +218,7 @@ function redundant(sp){const hx=sp.g!='s',f=t=>sp.rules.find(r=>r.t==t),nt=f('nt
   ||f('n3i')&&nt&&(hx||nt.p==8) /* touching-free actives leave rows of 3 inactive cells */
   ||['nbr','visI','hit'].filter(f).length>1 /* clues would overlap on the same cells */
   ||f('ssz')&&(lat||f('reg')||f('conS')||f('two')||f('vis')||sm||ad&&ad.p.d!=3)
-  ||f('sym')&&f('rect')||f('rect')&&hx
+  ||f('sym')&&f('rect')||f('rect')&&hx||f('psz')&&f('ecnt') /* both put a number in cells */
   ||(f('sym')||f('rect')||f('psz'))&&f('nodead'))}
 const ACT=['bal','sum','nbr','n3i','visI'];
 function newSpec(){let s;do s=newSpec0();while(redundant(s));return s}
@@ -227,8 +227,8 @@ function newSpec0(){const m=pick(['n','c','e']),g=pick(['s','h','o']);let ts;
   if(fam=='loop'){const b=pick(['loops','one','nodead']);ts=[b,...sh([pick(b=='nodead'?['ecnt']:['ecnt','rsz','rid']),'cross']).slice(0,k)]}
   else if(fam=='part')ts=['part',...sh(['ecnt','cross']).slice(0,k),...(Math.random()<.35?['nodead']:[])];
   else if(fam=='nocl')ts=['nocl',...sh(['ecnt','cross']).slice(0,k)];
-  else if(fam=='psz')ts=['psz',...sh(['ecnt','cross']).slice(0,k)];
-  else ts=[fam,...sh(['ecnt','cross','psz']).slice(0,k)]}
+  else if(fam=='psz')ts=['psz','cross'];
+  else{const x=sh(['ecnt','cross','psz']).slice(0,k);ts=[fam,...(x.includes('psz')?x.filter(t=>t!='ecnt'):x)]}}
  else if(m=='c'&&Math.random()<.2)ts=['hit','nt',...(g=='s'?['conI']:[])]; /* Hitori-like */
  else if(m=='n'&&Math.random()<.2)ts=['ssz','sum']; /* Fillomino-like */
  else{const pool=Object.keys(R).filter(t=>R[t].m.includes(m)&&t!='hit'&&t!='ssz');do ts=sh(pool.slice()).slice(0,2+Math.random()*3|0);while(ts.includes('sum')&&ts.includes('vis')||ts.includes('conS')&&(ts.includes('lat')||ts.includes('adj')));
@@ -245,13 +245,11 @@ const cur=()=>S.p.map((v,i)=>S.giv[i]!=null?S.giv[i]:v);
 const ln=(a,b,c,d,w=.08,k='#000')=>`<line x1=${a} y1=${b} x2=${c} y2=${d} stroke="${k}" stroke-width=${w} stroke-linecap=square pointer-events=none />`;
 function draw(){const P=S.P,n=P.n,a=cur(),bd=check(P,S.rules,a),E=P.m=='e',o=[`<svg viewBox="${P.vb.join(' ')}" text-anchor=middle dominant-baseline=central font-family=sans-serif>`];
  const tx=(x,y,t,c,z)=>o.push(`<text x=${x} y=${y} font-size=${z} fill="${c}" stroke=#dcd9db stroke-width=.025 paint-order=stroke stroke-linejoin=round>${t}</text>`);
- const numc=S.rules.some(r=>r.t=='hit'||r.t=='visI');
- if(!E){const sd={};
+  if(!E){const sd={};
   for(let i=0;i<P.N;i++){const[x,y]=P.px[i],v=a[i],g=S.giv[i]!=null,e=bd.has(i),pl=P.poly[i];let f=sel==i&&!S.nm?'#fff':'none';
    if(P.m=='c'&&v==1)f=e?'#f44':g?'#333':'#aaa';
    o.push(`<polygon data-i=${i} points="${pl.map(p=>p.join(',')).join(' ')}" fill="${f}" stroke=#000 stroke-width=.02 pointer-events=all />`);
-   if(P.m=='c'&&v==0&&numc){const k=e?'#f44':g?'#000':'#888';o.push(`<circle cx=${x} cy=${y} r=.38 fill=none stroke="${k}" stroke-width=${g?.05:.03} />`)}
-   else if(P.m=='c'&&v==0){const m=pl.length,h=m>>1,k=e?'#f44':g?'#000':'#888',w=g?.04:.025;let ds=[...Array(m%2?m:h).keys()].map(j=>[pl[j],pl[(j+h)%m]]);if(m==6){const hit=(dx,dy)=>{let b=1e9;for(let q=0;q<m;q++){const A=pl[q],B=pl[(q+1)%m],ex=B[0]-A[0],ey=B[1]-A[1],den=dx*ey-dy*ex;if(!den)continue;const t=((A[0]-x)*ey-(A[1]-y)*ex)/den,u=((A[0]-x)*dy-(A[1]-y)*dx)/den;if(t>0&&u>=0&&u<=1&&t<b)b=t}return[x+dx*b,y+dy*b]};ds=[[hit(.7071,.7071),hit(-.7071,-.7071)],[hit(.7071,-.7071),hit(-.7071,.7071)]]}ds.forEach(([A,B])=>o.push(ln(A[0],A[1],B[0],B[1],w,k)))}
+   if(P.m=='c'&&v==0){const k=e?'#f44':g?'#000':'#888';o.push(`<circle cx=${x} cy=${y} r=.38 fill=none stroke="${k}" stroke-width=${g?.05:.03} />`)}
    if(P.m=='n'&&sel==i&&S.nm){const xs=pl.map(p=>p[0]),ys=pl.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys);o.splice(1,0,`<clipPath id=sc><polygon points=\"${pl.map(p=>p.join(',')).join(' ')}\" /></clipPath><rect clip-path=url(#sc) x=${x0} y=${y0} width=${(Math.max(...xs)-x0)/2} height=${(Math.max(...ys)-y0)/2} fill=#fff pointer-events=none />`)}
    if(P.m=='n'){if(v!=null)tx(x,y+.02,v,e?'red':g?'#000':'#080',.6);else S.nt[i].forEach(d=>tx(x+((d-1)%3-1)*.28,y+(((d-1)/3|0)-1)*.28,d,'#55c',.26))}
    pl.forEach((p,k)=>{const q=pl[(k+1)%pl.length],key=[p,q].map(z=>z.map(w=>Math.round(w*20)).join(',')).sort().join('|');(sd[key]=sd[key]||{p,q,ids:[]}).ids.push(P.reg?P.reg[i]:0)})}
