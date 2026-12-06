@@ -20,8 +20,9 @@ circle,text{pointer-events:none}
 <details><summary>Menu</summary>Difficulty <select id=df><option>easy<option>medium<option selected>hard</select>
 Size <select id=sz><option>5<option>6<option>7<option>8<option>9</select><div id=mb></div></details>
 <div id=g></div><div id=ctl></div><div id=msg></div><div id=bot></div>
-<script>
-const $=s=>document.getElementById(s),pick=a=>a[Math.random()*a.length|0];
+<script id=lib>
+let TS=1; /* time/effort multiplier: 1 while the player waits, larger for background generation */
+const pick=a=>a[Math.random()*a.length|0];
 const sh=a=>{for(let i=a.length;i>1;){const j=Math.random()*i--|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 let CUR;const HX=[[0,1],[1,0],[1,-1],[0,-1],[-1,0],[-1,1]],dirs=()=>CUR.hex?HX:D8;
 const at=(n,i,dr,dc)=>{if(CUR.hex){const j=CUR.idx.get((CUR.q[i]+dc+40)*100+CUR.r[i]+dr+40);return j==null?-1:j}const y=(i/n|0)+dr,x=i%n+dc;return y>=0&&y<n&&x>=0&&x<n?y*n+x:-1};
@@ -154,7 +155,7 @@ function solveN(P,rules,giv,max,budget,rand,ms){CUR=P;lines(P);const N=P.N,hi=P.
    if(ok()&&prop(pe[b].filter(k=>a[k]==null)))rec();a=sa;dm.set(sd);if(cnt>=max||over)return}};
  const free=[];for(let i=0;i<N;i++)if(a[i]==null)free.push(i);
  if(prop(free))rec();return{cnt,first,over}}
-function solve(P,rules,giv,max,cap,rand){if(P.m=='n'){if(!rand)return solveN(P,rules,giv,max,cap*250,0,700);const t0=Date.now();let r;for(let t=0;t<80&&Date.now()-t0<1500;t++){r=solveN(P,rules,giv,max,P.N*P.hi*40,1,400);if(r.first||!r.over)return r}return r}return solveOld(P,rules,giv,max,cap,rand)}
+function solve(P,rules,giv,max,cap,rand){if(P.m=='n'){if(!rand)return solveN(P,rules,giv,max,cap*250*TS,0,700*TS);const t0=Date.now();let r;for(let t=0;t<80*TS&&Date.now()-t0<1500*TS;t++){r=solveN(P,rules,giv,max,P.N*P.hi*40*TS,1,400*TS);if(r.first||!r.over)return r}return r}return solveOld(P,rules,giv,max,cap,rand)}
 function solveOld(P,rules,giv,max,cap,rand){const a=giv.slice(),free=P.ord.filter(i=>a[i]==null);let cnt=0,nodes=0,first=null;
  (function go(k){if(nodes>cap||cnt>=max)return;if(k==free.length){cnt++;if(!first)first=a.slice();return}
   const i=free[k];for(const v of rand?sh(P.dom.slice()):P.dom){a[i]=v;nodes++;if(!check(P,rules,a).size)go(k+1);if(cnt>=max||nodes>cap)break}a[i]=null})(0);
@@ -202,13 +203,13 @@ function mkRegions(P,kind){const N=P.N0,n=P.n;let asg=Array(N).fill(-1);
  return P.sep.map(([a,b])=>b==N||asg[a]!=asg[b]?1:0)}
 function view(Q){const g=Array(Q.P.N).fill(null);Q.rules.forEach(r=>r.c={});Q.items.forEach((it,k)=>{if(Q.act.has(k))it.g!=null?g[it.g]=it.v:Q.rules[it.r].c[it.k]=it.v});Q.giv=g}
 function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x=>({t:x.t,p:x.p,c:{}})),pt=rules.find(r=>r.t=='part'),has=t=>rules.some(r=>r.t==t);let f;
- if(pt){const q=mkPart(P,pt.p);if(!q)return;f=q.f;P.blk=q.blk}else if(has('sym')||has('rect')||has('psz'))f=mkRegions(P,has('sym')?'sym':has('rect')?'rect':'rnd');else f=solve(P,rules,Array(P.N).fill(null),1,n>7?1000:3000,1).first;
+ if(pt){const q=mkPart(P,pt.p);if(!q)return;f=q.f;P.blk=q.blk}else if(has('sym')||has('rect')||has('psz'))f=mkRegions(P,has('sym')?'sym':has('rect')?'rect':'rnd');else f=solve(P,rules,Array(P.N).fill(null),1,(n>7?1000:3000)*TS,1).first;
  if(!f||!pt&&spec.m!='n'&&f.reduce((x,y)=>x+y,0)<(spec.m=='e'?4:n))return;
  const items=f.map((v,i)=>({g:i,v}));if(pt)items.forEach(it=>{if(P.sep[it.g].some(c=>P.blk[c]))it.fix=1});
  let nog=0;rules.forEach((r,ri)=>{const c=R[r.t].gen(P,r,f);if(!c||R[r.t].fix&&!Object.keys(c).length){nog=1;return}for(const k in c)items.push({r:ri,k,v:c[k],fix:R[r.t].fix})});if(nog)return;
  const Q={P,spec,rules,items,sol:f,act:new Set(items.keys()),p:Array(P.N).fill(null),nt:Array.from({length:P.N},()=>[]),hist:[],fut:[],nm:0};
  const lim=Math.floor(P.N/2),gc=()=>[...Q.act].filter(k=>items[k].g!=null).length;
- for(const c of[1,4]){if(c>1&&gc()<=lim)break;const cap=(n<7?1000:n<9?300:150)*c;for(const k of sh([...Q.act]).sort((x,y)=>(items[x].g==null)-(items[y].g==null))){if(items[k].fix||c>1&&items[k].g==null)continue;if(c>1&&gc()<=lim)break;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,cap);if(q.cnt!=1||q.over)Q.act.add(k)}}
+ for(const c of[1,4]){if(c>1&&gc()<=lim)break;const cap=(n<7?1000:n<9?300:150)*c*TS;for(const k of sh([...Q.act]).sort((x,y)=>(items[x].g==null)-(items[y].g==null))){if(items[k].fix||c>1&&items[k].g==null)continue;if(c>1&&gc()<=lim)break;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,cap);if(q.cnt!=1||q.over)Q.act.add(k)}}
  if(gc()>lim)return;
  Q.H=[...Q.act];Q.M=sh(items.map((_,k)=>k).filter(k=>!Q.act.has(k)));return Q}
 function redundant(sp){const hx=sp.g!='s',f=t=>sp.rules.find(r=>r.t==t),nt=f('nt'),ad=f('adj'),sm=f('same'),lat=f('lat');
@@ -238,7 +239,9 @@ function newSpec0(){const m=pick(['n','c','e']),g=pick(['s','h','o']);let ts;
  if(ts.includes('hit'))rules.find(r=>r.t=='nt').p=4;
  if(ts.includes('ssz'))rules.find(r=>r.t=='sum').p='L';
  return{m,g,rules}}
-function make(n,spec){let Q;const g=sp=>{for(let t=0;t<2;t++){const q=tryBuild(n,sp);if(q)return q}};const t0=Date.now(),fb={m:'e',g:'s',rules:[{t:'nocl',p:null},{t:'ecnt',p:null}]};if(spec)Q=g(spec);while(!Q)Q=g(Date.now()-t0>6000?fb:newSpec());return Q}
+function make(n,spec){let Q;const g=sp=>{for(let t=0;t<2;t++){const q=tryBuild(n,sp);if(q)return q}};const t0=Date.now(),fb={m:'e',g:'s',rules:[{t:'nocl',p:null},{t:'ecnt',p:null}]};if(spec)Q=g(spec);while(!Q)Q=g(Date.now()-t0>6000*TS?fb:newSpec());return Q}
+</script><script>
+const $=s=>document.getElementById(s);
 let S,sel=-1;
 const cur=()=>S.p.map((v,i)=>S.giv[i]!=null?S.giv[i]:v);
 	function diff(){const H=S.H.length,x=Math.min(S.diff=='easy'?H:S.diff=='medium'?H>>1:0,S.M.length>>1),lim=Math.floor(S.P.N/2),act=new Set(S.H);let g=S.H.filter(k=>S.items[k].g!=null).length,c=0;for(const k of S.M){if(c>=x)break;if(S.items[k].g!=null){if(g>=lim)continue;g++}act.add(k);c++}S.act=act;view(S)}
@@ -284,7 +287,20 @@ $('mb').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
 $('bot').onclick=e=>{if(e.target.id=='np2')go(0)};
 document.onkeydown=e=>{if(/^[1-9]$/.test(e.key))inp(+e.key);else if((e.key=='Backspace'||e.key=='Delete')){erase()}};
 $('df').onchange=()=>{S.diff=$('df').value;diff();render()};$('sz').onchange=()=>go(1);
-function go(keep){$('g').textContent='…';setTimeout(()=>{const old=S&&S.spec;S=make(+$('sz').value,keep&&old);S.diff=$('df').value;diff();sel=-1;render()},30)}
+/* ---- background generation: a worker builds puzzles ahead of time, 2 are kept ready ---- */
+const BG=4;let W=null,nw=0,job=null,pool=[],jid=0;
+function wk(){if(W||nw)return W;try{W=new Worker(URL.createObjectURL(new Blob([$('lib').textContent+'\nonmessage=e=>{const{id,n,spec,ts}=e.data;TS=ts;const Q=make(n,spec);for(const k of["_nb","_pe","_ln","_mk","_st","_z"])delete Q.P[k];postMessage({id,Q})}'],{type:'text/javascript'})));
+ W.onmessage=e=>{if(!job||e.data.id!=job.id)return;const j=job;job=null;j.cb(e.data.Q);fill()};
+ W.onerror=()=>{nw=1;W=null;const j=job;job=null;if(j&&!j.bg)run(j)}}catch(e){nw=1;W=null}return W}
+const post=j=>{job=j;W.postMessage({id:j.id,n:j.n,spec:j.spec,ts:j.ts})};
+function run(j){setTimeout(()=>{TS=1;j.cb(make(j.n,j.spec))},30)} /* fallback without workers */
+function req(n,spec,cb){if(job){if(W){W.terminate();W=null}job=null}const j={n,spec,ts:1,cb,id:++jid};if(!wk())return run(j);post(j)} /* the player is waiting: normal limits */
+function fill(){if(job||pool.length>=2||!wk())return;const n=+$('sz').value;post({n,spec:null,ts:BG,bg:1,id:++jid,cb:Q=>{if(n==+$('sz').value)pool.push(Q)}})}
+let gt=0;
+function go(keep){const n=+$('sz').value,old=S&&S.spec,tok=++gt;if(keep)pool=[];
+ const show=Q=>{if(tok!=gt)return;S=Q;S.diff=$('df').value;diff();sel=-1;render()};
+ if(!keep&&pool.length){show(pool.shift());fill();return}
+ $('g').textContent='…';req(n,keep&&old||null,show)}
 go(0);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>
