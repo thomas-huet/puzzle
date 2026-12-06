@@ -51,7 +51,12 @@ const gc=n=>CUR.hex||n==4?'an edge':'an edge or a corner';
      pos  where a clue is drawn   fix: clues that can never be hidden
    ========================================================================== */
 const uf=(P,a,pr,o)=>{const p=[...Array(P.N0+1).keys()],f=x=>p[x]==x?x:p[x]=f(p[x]);P.sep.forEach((s,e)=>{if((o||s[0]<P.N0&&s[1]<P.N0)&&!(P.blk&&(P.blk[s[0]]||P.blk[s[1]]))&&pr(a[e]))p[f(s[0])]=f(s[1])});return f};
-const rgn=(P,a,b)=>{const L=uf(P,a,v=>v===0),U=uf(P,a,v=>v!==1);P.sep.forEach((s,e)=>{if(s[1]==P.N0){if(a[e]===0)b(e)}else if(a[e]===1&&L(s[0])==L(s[1]))b(e)});return[L,U]};
+/* a wall edge ends abruptly when, at one of its corners, every other edge is known to be open */
+const deadEnd=(P,a,e)=>P.ep[e].some(c=>P.cor[c].every(x=>x==e||a[x]===0));
+/* shared by all 'edges split the grid into regions' rules: returns L (regions as far as known to be joined) and U (regions as large as they could still become).
+   The border is always a wall, and a wall may not have the same region on both sides. Such a wall is always counted as an error
+   (the solver relies on it) but it is only shown in red once the line really dead-ends ('~' keys are counted but never drawn). */
+const rgn=(P,a,b)=>{const L=uf(P,a,v=>v===0),U=uf(P,a,v=>v!==1);P.sep.forEach((s,e)=>{if(s[1]==P.N0){if(a[e]===0)b(e)}else if(a[e]===1&&L(s[0])==L(s[1]))b(deadEnd(P,a,e)?e:'~'+e)});return[L,U]};
 const sszBad=(P,a,i)=>{const v=a[i],N=P.N,mk=P._mk||(P._mk=new Int32Array(N)),st=P._st||(P._st=new Int32Array(N));let z=P._z=(P._z|0)+1,c=1,t=0;mk[i]=z;st[t++]=i;
  while(t){const x=st[--t];for(const y of nb(P.n,x,4))if(a[y]===v&&mk[y]!==z){mk[y]=z;st[t++]=y;if(++c>v)return true}}
  z=P._z=P._z+1;let m=1;mk[i]=z;st[t++]=i;while(t&&m<v){const x=st[--t];for(const y of nb(P.n,x,4))if(mk[y]!==z&&(a[y]==null||a[y]===v)){mk[y]=z;st[t++]=y;m++}}return m<v};
@@ -125,14 +130,16 @@ nocl:{m:'e',gen:()=>({}),d:()=>'Edges form no closed loop',chk:(P,r,a,b)=>{const
 /* -- Walls split the grid into regions */
 part:{m:'e',gen:()=>({}),d:r=>`Edges split the grid into regions of ${r.p} cells (black cells are left out)`,
  chk:(P,r,a,b)=>{const X=r.p;[uf(P,a,v=>v===0),uf(P,a,v=>v!==1)].forEach((f,m)=>{const sz={};for(let i=0;i<P.N0;i++)if(!P.blk[i]){const k=f(i);sz[k]=(sz[k]||0)+1}
-  P.sep.forEach((s,e)=>{if(a[e]==null)return;const c=s.find(x=>x<P.N0&&!P.blk[x]);if(c==null)return;const z=sz[f(c)];if(m?z<X&&a[e]===1:z>X&&a[e]===0)b(e)})})}},
+  P.sep.forEach((s,e)=>{if(a[e]==null)return;
+   if(m){if(a[e]===1&&s.some(c=>c<P.N0&&!P.blk[c]&&sz[f(c)]<X))b(e);return} /* all the walls around a closed region that is too small */
+   const c=s.find(x=>x<P.N0&&!P.blk[x]);if(c!=null&&sz[f(c)]>X&&a[e]===0)b(e)})})},border:1},
 sym:{m:'e',gen:()=>({}),d:()=>'Edges split the grid into regions that are symmetric by a 180° rotation',
  chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b),ls={},us={};for(let i=0;i<P.N0;i++){(ls[L(i)]=ls[L(i)]||[]).push(i);const u=U(i);us[u]=(us[u]||0)+1}
   const k=p=>Math.round(p[0]*50)+','+Math.round(p[1]*50);for(const l in ls){const c=ls[l];if(us[U(c[0])]!=c.length)continue;let sx=0,sy=0;for(const i of c){sx+=P.px[i][0];sy+=P.px[i][1]}sx=2*sx/c.length;sy=2*sy/c.length;
-   const S=new Set(c.map(i=>k(P.px[i])));if(c.some(i=>!S.has(k([sx-P.px[i][0],sy-P.px[i][1]]))))c.forEach(i=>P.ce[i].forEach(e=>a[e]===1&&b(e)))}}},
+   const S=new Set(c.map(i=>k(P.px[i])));if(c.some(i=>!S.has(k([sx-P.px[i][0],sy-P.px[i][1]]))))c.forEach(i=>P.ce[i].forEach(e=>a[e]===1&&b(e)))}},border:1},
 rect:{m:'e',gen:()=>({}),d:()=>'Edges split the grid into rectangles',
  chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b),n=P.n,bx={};for(let i=0;i<P.N0;i++){const l=L(i),x=i%n,y=i/n|0,q=bx[l]||(bx[l]=[x,y,x,y,i]);q[0]=Math.min(q[0],x);q[1]=Math.min(q[1],y);q[2]=Math.max(q[2],x);q[3]=Math.max(q[3],y)}
-  for(const l in bx){const[x0,y0,x1,y1,i]=bx[l],u=U(i);let ok=1;for(let y=y0;y<=y1&&ok;y++)for(let x=x0;x<=x1;x++)if(U(y*n+x)!=u){ok=0;break}if(!ok)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)P.ce[y*n+x].forEach(e=>a[e]===1&&b(e))}}},
+  for(const l in bx){const[x0,y0,x1,y1,i]=bx[l],u=U(i);let ok=1;for(let y=y0;y<=y1&&ok;y++)for(let x=x0;x<=x1;x++)if(U(y*n+x)!=u){ok=0;break}if(!ok)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)P.ce[y*n+x].forEach(e=>a[e]===1&&b(e))}},border:1},
 /* -- Clues: edges around a cell, edges crossing a line */
 ecnt:{m:'e',d:()=>'A clue is the number of edges around its cell',
  gen:(P,r,s)=>{const o={};P.ce.forEach((c,i)=>{if(!P.blk||!P.blk[i])o[i]=c.reduce((x,e)=>x+s[e],0)});return o},
@@ -149,7 +156,9 @@ rid:{m:'e',d:()=>'Cells with the same clue are in the same region, different clu
  chk:(P,r,a,b)=>{const L=uf(P,a,v=>v===0,1),U=uf(P,a,v=>v!==1,1),O=P.N0,ks=Object.keys(r.c);for(const i of ks){const t=r.c[i];if(t?L(+i)==L(O):U(+i)!=U(O))b(i);for(const j of ks)if(+i<+j){const u=r.c[j];if(t!=u&&L(+i)==L(+j)||t==u&&t&&U(+i)!=U(+j)){b(i);b(j)}}}},pos:(P,r,k)=>P.px[k]},
 psz:{m:'e',d:()=>'Edges split the grid into regions; a clue is the size of the region its cell is in',
  gen:(P,r,s)=>{const f=uf(P,s,v=>v!==1),z={},o={};for(let i=0;i<P.N0;i++)z[f(i)]=(z[f(i)]||0)+1;for(let i=0;i<P.N0;i++)o[i]=z[f(i)];return o},
- chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b),ls={},us={};for(let i=0;i<P.N0;i++){ls[L(i)]=(ls[L(i)]||0)+1;us[U(i)]=(us[U(i)]||0)+1}for(const k in r.c){const t=r.c[k],i=+k;if(ls[L(i)]>t||us[U(i)]<t)b(k)}},pos:(P,r,k)=>P.px[k]}
+ chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b),ls={},us={};for(let i=0;i<P.N0;i++){ls[L(i)]=(ls[L(i)]||0)+1;us[U(i)]=(us[U(i)]||0)+1}const by={};for(const k in r.c){const t=r.c[k],i=+k;if(ls[L(i)]>t||us[U(i)]<t)b(k);(by[L(i)]=by[L(i)]||[]).push(k)}
+  for(const l in by)if(new Set(by[l].map(k=>r.c[k])).size>1)by[l].forEach(b)}, /* different numbers that are no longer separated */
+ pos:(P,r,k)=>P.px[k],border:1}
 };
 
 /* ============================================================================
@@ -303,9 +312,10 @@ function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x
  if(pt){const q=mkPart(P,pt.p);if(!q)return;f=q.f;P.blk=q.blk}else if(has('sym')||has('rect')||has('psz'))f=mkRegions(P,has('sym')?'sym':has('rect')?'rect':'rnd');else f=solve(P,rules,Array(P.N).fill(null),1,(n>7?1000:3000)*TS,1).first;
  if(!f||!pt&&spec.m!='n'&&f.reduce((x,y)=>x+y,0)<(spec.m=='e'?4:n))return;
  const items=f.map((v,i)=>({g:i,v}));if(pt)items.forEach(it=>{if(P.sep[it.g].some(c=>P.blk[c]))it.fix=1});
+ if(rules.some(r=>R[r.t].border))items.forEach(it=>{if(P.sep[it.g][1]==P.N0)it.fix=1}); /* the border is a wall for these rules: draw it already */
  let nog=0;rules.forEach((r,ri)=>{const c=R[r.t].gen(P,r,f);if(!c||R[r.t].fix&&!Object.keys(c).length){nog=1;return}for(const k in c)items.push({r:ri,k,v:c[k],fix:R[r.t].fix})});if(nog)return;
  const Q={P,spec,rules,items,sol:f,act:new Set(items.keys()),p:Array(P.N).fill(null),nt:Array.from({length:P.N},()=>[]),hist:[],fut:[],nm:0};
- const lim=Math.floor(P.N/2),gc=()=>[...Q.act].filter(k=>items[k].g!=null).length;
+ const lim=Math.floor(P.N/2),gc=()=>[...Q.act].filter(k=>items[k].g!=null&&!items[k].fix).length;
  for(const c of[1,4]){if(c>1&&gc()<=lim)break;const cap=(n<7?1000:n<9?300:150)*c*TS;for(const k of sh([...Q.act]).sort((x,y)=>(items[x].g==null)-(items[y].g==null))){if(items[k].fix||c>1&&items[k].g==null)continue;if(c>1&&gc()<=lim)break;Q.act.delete(k);view(Q);const q=solve(P,rules,Q.giv,2,cap);if(q.cnt!=1||q.over)Q.act.add(k)}}
  if(gc()>lim)return;
  Q.H=[...Q.act];Q.M=sh(items.map((_,k)=>k).filter(k=>!Q.act.has(k)));return Q}
@@ -314,7 +324,7 @@ function make(n,spec){let Q;const g=sp=>{for(let t=0;t<2;t++){const q=tryBuild(n
 const $=s=>document.getElementById(s);
 let S,sel=-1;
 const cur=()=>S.p.map((v,i)=>S.giv[i]!=null?S.giv[i]:v);
-	function diff(){const H=S.H.length,x=Math.min(S.diff=='easy'?H:S.diff=='medium'?H>>1:0,S.M.length>>1),lim=Math.floor(S.P.N/2),act=new Set(S.H);let g=S.H.filter(k=>S.items[k].g!=null).length,c=0;for(const k of S.M){if(c>=x)break;if(S.items[k].g!=null){if(g>=lim)continue;g++}act.add(k);c++}S.act=act;view(S)}
+	function diff(){const H=S.H.length,x=Math.min(S.diff=='easy'?H:S.diff=='medium'?H>>1:0,S.M.length>>1),lim=Math.floor(S.P.N/2),act=new Set(S.H);let g=S.H.filter(k=>S.items[k].g!=null&&!S.items[k].fix).length,c=0;for(const k of S.M){if(c>=x)break;if(S.items[k].g!=null){if(g>=lim)continue;g++}act.add(k);c++}S.act=act;view(S)}
 const ln=(a,b,c,d,w=.08,k='#000')=>`<line x1=${a} y1=${b} x2=${c} y2=${d} stroke="${k}" stroke-width=${w} stroke-linecap=square pointer-events=none />`;
 function draw(){const P=S.P,n=P.n,a=cur(),bd=check(P,S.rules,a),E=P.m=='e',o=[`<svg viewBox="${P.vb.join(' ')}" text-anchor=middle dominant-baseline=central font-family=sans-serif>`];
  const tx=(x,y,t,c,z)=>o.push(`<text x=${x} y=${y} font-size=${z} fill="${c}" stroke=#dcd9db stroke-width=.025 paint-order=stroke stroke-linejoin=round>${t}</text>`);
