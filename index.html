@@ -137,7 +137,7 @@ part:{m:'e',gen:()=>({}),d:r=>`Walls split the grid into regions of ${r.p} cells
   P.sep.forEach((s,e)=>{if(a[e]==null)return;
    if(m){if(a[e]===1&&s.some(c=>c<P.N0&&!P.blk[c]&&sz[f(c)]<X))b(e);return} /* all the walls around a closed region that is too small */
    const c=s.find(x=>x<P.N0&&!P.blk[x]);if(c!=null&&sz[f(c)]>X&&a[e]===0)b(e)})})},border:1},
-sym:{m:'e',gen:()=>({}),d:()=>'Walls split the grid into regions that are invariant by point reflection, walls inside a region included.',
+sym:{m:'e',gen:()=>({}),d:()=>'Walls split the grid into regions that are invariant by point reflection.',
  chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b),ls={},us={};for(let i=0;i<P.N0;i++){(ls[L(i)]=ls[L(i)]||[]).push(i);const u=U(i);us[u]=(us[u]||0)+1}
   const k=p=>Math.round(p[0]*50)+','+Math.round(p[1]*50);for(const l in ls){const c=ls[l];if(us[U(c[0])]!=c.length)continue;let sx=0,sy=0;for(const i of c){sx+=P.px[i][0];sy+=P.px[i][1]}sx=2*sx/c.length;sy=2*sy/c.length;
    const S=new Set(c.map(i=>k(P.px[i])));if(c.some(i=>!S.has(k([sx-P.px[i][0],sy-P.px[i][1]])))){c.forEach(i=>P.ce[i].forEach(e=>a[e]===1&&b(e)));continue}
@@ -160,7 +160,7 @@ rsz:{m:'e',d:()=>'A number indicates the size of the region its cell is in, or 0
 rid:{m:'e',d:()=>'Cells with the same number are in the same region.',
  gen:(P,r,s)=>{const f=uf(P,s,v=>v!==1,1),O=P.N0,id={},o={};let c=0;for(let i=0;i<O;i++){const k=f(i);if(k==f(O))o[i]=0;else{if(!id[k])id[k]=++c;o[i]=id[k]}}return o},
  chk:(P,r,a,b)=>{const L=uf(P,a,v=>v===0,1),U=uf(P,a,v=>v!==1,1),O=P.N0,ks=Object.keys(r.c);for(const i of ks){const t=r.c[i];if(t?L(+i)==L(O):U(+i)!=U(O))b(i);for(const j of ks)if(+i<+j){const u=r.c[j];if(t!=u&&L(+i)==L(+j)||t==u&&t&&U(+i)!=U(+j)){b(i);b(j)}}}},pos:(P,r,k)=>P.px[k]},
-psz:{m:'e',d:()=>'Walls split the grid into regions, which may also contain walls inside; a number is the size of the region its cell is in.',
+psz:{m:'e',d:()=>'Walls split the grid into regions, numbers correspond to the size of the region.',
  gen:(P,r,s)=>{const f=uf(P,s,v=>v!==1),z={},o={};for(let i=0;i<P.N0;i++)z[f(i)]=(z[f(i)]||0)+1;for(let i=0;i<P.N0;i++)o[i]=z[f(i)];return o},
  chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b),ls={},us={};for(let i=0;i<P.N0;i++){ls[L(i)]=(ls[L(i)]||0)+1;us[U(i)]=(us[U(i)]||0)+1}const by={};for(const k in r.c){const t=r.c[k],i=+k;if(ls[L(i)]>t||us[U(i)]<t)b(k);(by[L(i)]=by[L(i)]||[]).push(k)}
   for(const l in by)if(new Set(by[l].map(k=>r.c[k])).size>1)by[l].forEach(b)}, /* different numbers that are no longer separated */
