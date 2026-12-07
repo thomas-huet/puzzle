@@ -313,6 +313,12 @@ function inner(P,asg,w,cen,nod){if(nod)return w;const N=P.N0,O=P.N,mm=mmap(P),K=
  const cand=[];for(let e=0;e<O;e++)if(inside(e)&&mir(e)>=0)cand.push(e);sh(cand);
  for(let t=1+Math.random()*(N/8)|0;t&&cand.length;){const e=cand.pop(),m=mir(e);if(v[e])continue;v[e]=v[m]=1;if(one())t--;else v[e]=v[m]=0}
  return v}
+/* a single loop: the border of a random blob of at least min cells (no holes, no pinches); null if none is found */
+function mkLoop(P,min){const N=P.N0,O=N,hi=Math.max(min,Math.floor(N*.6)),one=[{t:'one',p:null,c:{}}];
+ for(let t=0;t<300;t++){const tg=min+(Math.random()*(hi-min+1)|0),ins=new Set([pick([...Array(N).keys()])]);
+  while(ins.size<tg){const cd=[];for(const i of ins)for(const j of nb(P.n,i,4))if(!ins.has(j))cd.push(j);if(!cd.length)break;ins.add(pick(cd))}
+  if(ins.size<min)continue;const f=P.sep.map(([x,y])=>y==O?(ins.has(x)?1:0):ins.has(x)!=ins.has(y)?1:0);if(!check(P,one,f).size)return f}
+ return null}
 function mkRegions(P,kind,nod){const N=P.N0,n=P.n,cen=[];let asg=Array(N).fill(-1);
  if(kind=='rect'){let K=0;for(let s=0;s<N;s++){if(asg[s]>=0)continue;const x=s%n,y=s/n|0;let W=0;while(x+W<n&&asg[s+W]<0)W++;const w=1+(Math.random()*Math.min(W,5)|0);let h=1;while(y+h<n&&h<5&&[...Array(w).keys()].every(d=>asg[s+h*n+d]<0))h++;h=1+(Math.random()*h|0);
   for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++)asg[s+dy*n+dx]=K;K++}}
@@ -327,7 +333,7 @@ function mkRegions(P,kind,nod){const N=P.N0,n=P.n,cen=[];let asg=Array(N).fill(-
  const w=P.sep.map(([a,b])=>b==N||asg[a]!=asg[b]?1:0);return kind=='rect'?w:inner(P,asg,w,kind=='sym'?cen:null,nod)}
 function view(Q){const g=Array(Q.P.N).fill(null);Q.rules.forEach(r=>r.c={});Q.items.forEach((it,k)=>{if(Q.act.has(k))it.g!=null?g[it.g]=it.v:Q.rules[it.r].c[it.k]=it.v});Q.giv=g}
 function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x=>({t:x.t,p:x.p,c:{}})),pt=rules.find(r=>r.t=='part'),has=t=>rules.some(r=>r.t==t);let f;
- if(pt){const q=mkPart(P,pt.p);if(!q)return;f=q.f;P.blk=q.blk}else if(has('sym')||has('rect')||has('psz')){f=mkRegions(P,has('sym')?'sym':has('rect')?'rect':'rnd',has('nodead'));if(check(P,rules,f).size)return}else f=solve(P,rules,Array(P.N).fill(null),1,(n>7?1000:3000)*TS,1).first;
+ if(pt){const q=mkPart(P,pt.p);if(!q)return;f=q.f;P.blk=q.blk}else if(has('sym')||has('rect')||has('psz')){f=mkRegions(P,has('sym')?'sym':has('rect')?'rect':'rnd',has('nodead'));if(check(P,rules,f).size)return}else if(has('one')){f=mkLoop(P,2*n);if(!f)return}else f=solve(P,rules,Array(P.N).fill(null),1,(n>7?1000:3000)*TS,1).first;
  if(!f||!pt&&spec.m!='n'&&f.reduce((x,y)=>x+y,0)<(spec.m=='e'?4:n))return;
  const items=f.map((v,i)=>({g:i,v}));if(pt)items.forEach(it=>{if(P.sep[it.g].some(c=>P.blk[c]))it.fix=1});
  if(rules.some(r=>R[r.t].border))items.forEach(it=>{if(P.sep[it.g][1]==P.N0)it.fix=1}); /* the border is a wall for these rules: draw it already */
