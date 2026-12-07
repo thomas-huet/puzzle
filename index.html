@@ -221,18 +221,25 @@ const ACT=['bal','sum','nbr','n3i','visI'];
 const PAR={sum:()=>pick(['L','R']),adj:()=>({k:pick([4,8]),d:pick([1,2,3])}),nt:()=>pick([4,8]),nbr:()=>({k:pick([4,8]),s:pick([0,1])}),part:()=>pick([5,6,7,8,9]),
  same:h=>{const[lo,hi]=pick([[1,99],[1,1],[2,2]]);return{o:pick(h?['t4','d2']:['t4','d2','kn']),lo,hi}}};
 function newSpec(){let s;do s=newSpec0();while(conflict(s));return s}
+/* ---- HOW OFTEN RULES COME UP: edit these numbers ----
+   RW   weight of each rule when random rules are drawn (default 1; 2 = twice as likely, 0.5 = half as likely, 0 = never when avoidable).
+        It decides which rules are drawn for number and cell puzzles, which companion clues and which base rule (loops/one/nodead) edge puzzles get.
+   FAM  weight of each family of edge puzzles: loop (loops/one/nodead), part, nocl, sym, rect, psz
+   PND  chance (0 to 1) that 'nodead' is added to a part, sym or psz edge puzzle */
+const RW={nodead:3},FAM={loop:1,part:1,nocl:1,sym:1,rect:1,psz:1},PND=.6;
+const wt=t=>RW[t]??1,wsh=(a,f=wt)=>a.filter(t=>f(t)>0).map(t=>[Math.random()**(1/f(t)),t]).sort((x,y)=>y[0]-x[0]).map(x=>x[1]).concat(a.filter(t=>f(t)<=0));
 function newSpec0(){const m=pick(['n','c','e']),g=pick(['s','h','o']);let ts;
- if(m=='e'){const fam=pick(['loop','part','nocl','sym','rect','psz']),k=1+Math.random()*2|0;
-  if(fam=='loop'){const b=pick(['loops','one','nodead']);ts=[b,...sh([pick(b=='nodead'?['ecnt']:['ecnt','rsz','rid']),'cross']).slice(0,k)]}
-  else if(fam=='part')ts=['part',...sh(['ecnt','cross']).slice(0,k),...(Math.random()<.35?['nodead']:[])];
-  else if(fam=='nocl')ts=['nocl',...sh(['ecnt','cross']).slice(0,k)];
-  else if(fam=='psz')ts=['psz','cross',...(Math.random()<.4?['nodead']:[])];
-  else{const x=sh(['ecnt','cross','psz']).slice(0,k);ts=[fam,...(x.includes('psz')?x.filter(t=>t!='ecnt'):x),...(fam=='sym'&&Math.random()<.4?['nodead']:[])]}}
+ if(m=='e'){const fam=wsh(Object.keys(FAM),f=>FAM[f])[0],k=1+Math.random()*2|0,nd=()=>Math.random()<PND?['nodead']:[];
+  if(fam=='loop'){const b=wsh(['loops','one','nodead'])[0];ts=[b,...wsh([wsh(b=='nodead'?['ecnt']:['ecnt','rsz','rid'])[0],'cross']).slice(0,k)]}
+  else if(fam=='part')ts=['part',...wsh(['ecnt','cross']).slice(0,k),...nd()];
+  else if(fam=='nocl')ts=['nocl',...wsh(['ecnt','cross']).slice(0,k)];
+  else if(fam=='psz')ts=['psz','cross',...nd()];
+  else{const x=wsh(['ecnt','cross','psz']).slice(0,k);ts=[fam,...(x.includes('psz')?x.filter(t=>t!='ecnt'):x),...(fam=='sym'?nd():[])]}}
  else if(m=='c'&&Math.random()<.2)ts=['hit','nt',...(g=='s'?['conI']:[])]; /* Hitori-like */
  else if(m=='n'&&Math.random()<.2)ts=['ssz','sum']; /* Fillomino-like */
- else{const pool=Object.keys(R).filter(t=>R[t].m.includes(m)&&t!='hit'&&t!='ssz');ts=sh(pool.slice()).slice(0,2+Math.random()*3|0);
+ else{const pool=Object.keys(R).filter(t=>R[t].m.includes(m)&&t!='hit'&&t!='ssz');ts=wsh(pool).slice(0,2+Math.random()*3|0);
   /* at least one rule must force some cells to be dark, otherwise all-light is a trivial solution */
-  if(m=='c'&&!ts.some(t=>ACT.includes(t)))ts[ts.length-1]=pick(ACT)}
+  if(m=='c'&&!ts.some(t=>ACT.includes(t)))ts[ts.length-1]=wsh(ACT)[0]}
  const rules=ts.map(t=>({t,p:PAR[t]?PAR[t](g!='s'):null}));
  if(ts.includes('hit'))rules.find(r=>r.t=='nt').p=4;
  if(ts.includes('ssz'))rules.find(r=>r.t=='sum').p='L';
