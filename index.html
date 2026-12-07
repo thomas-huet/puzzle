@@ -54,9 +54,12 @@ const uf=(P,a,pr,o)=>{const p=[...Array(P.N0+1).keys()],f=x=>p[x]==x?x:p[x]=f(p[
 /* a wall edge ends abruptly when, at one of its corners, every other edge is known to be open */
 const deadEnd=(P,a,e)=>P.ep[e].some(c=>P.cor[c].every(x=>x==e||a[x]===0));
 /* shared by all 'edges split the grid into regions' rules: returns L (regions as far as known to be joined) and U (regions as large as they could still become).
-   The border is always a wall, and a wall may not have the same region on both sides. Such a wall is always counted as an error
-   (the solver relies on it) but it is only shown in red once the line really dead-ends ('~' keys are counted but never drawn). */
-const rgn=(P,a,b)=>{const L=uf(P,a,v=>v===0),U=uf(P,a,v=>v!==1);P.sep.forEach((s,e)=>{if(s[1]==P.N0){if(a[e]===0)b(e)}else if(a[e]===1&&L(s[0])==L(s[1]))b(deadEnd(P,a,e)?e:'~'+e)});return[L,U]};
+   The border is always a wall. A region is a set of cells joined without crossing a wall; walls may also run inside a region, except when noIn is set (rectangles):
+   then a wall with the same region on both sides is always counted as an error (the solver relies on it)
+   but it is only shown in red once the line really dead-ends ('~' keys are counted but never drawn). */
+const rgn=(P,a,b,noIn)=>{const L=uf(P,a,v=>v===0),U=uf(P,a,v=>v!==1);P.sep.forEach((s,e)=>{if(s[1]==P.N0){if(a[e]===0)b(e)}else if(noIn&&a[e]===1&&L(s[0])==L(s[1]))b(deadEnd(P,a,e)?e:'~'+e)});return[L,U]};
+/* edge midpoints, to find the mirror image of an edge */
+const mkey=p=>Math.round(p[0]*20)+','+Math.round(p[1]*20),mmap=P=>P._mm||(P._mm=new Map(P.mid.map((p,e)=>[mkey(p),e])));
 const sszBad=(P,a,i)=>{const v=a[i],N=P.N,mk=P._mk||(P._mk=new Int32Array(N)),st=P._st||(P._st=new Int32Array(N));let z=P._z=(P._z|0)+1,c=1,t=0;mk[i]=z;st[t++]=i;
  while(t){const x=st[--t];for(const y of nb(P.n,x,4))if(a[y]===v&&mk[y]!==z){mk[y]=z;st[t++]=y;if(++c>v)return true}}
  z=P._z=P._z+1;let m=1;mk[i]=z;st[t++]=i;while(t&&m<v){const x=st[--t];for(const y of nb(P.n,x,4))if(mk[y]!==z&&(a[y]==null||a[y]===v)){mk[y]=z;st[t++]=y;m++}}return m<v};
@@ -87,7 +90,7 @@ ssz:{m:'n',gen:()=>({}),d:()=>'Equal numbers form regions whose size is that num
 /* -- Clues */
 vis:{m:'n',d:()=>'A clue indicates the number of cells visible from its end of the line (a cell is visible if its number is higher than all before it).',
  gen:(P,r,s)=>{const o={};for(const t of'ab')P.L.forEach((_,k)=>{let m=0,c=0;for(const i of ec(P,t+k))if(s[i]>m){m=s[i];c++}o[t+k]=c});return o},
- chk:(P,r,a,b)=>{for(const k in r.c){const t=r.c[k],cs=ec(P,k);let m=0,c=0,u=0;for(const i of cs){if(u||a[i]==null)u++;else if(a[i]>m){m=a[i];c++}}if(c>t||c+u<t||!u&&c!=t){b(k);cs.forEach(i=>a[i]!=null&&b(i))}}},
+ chk:(P,r,a,b)=>{for(const k in r.c){const t=r.c[k],cs=ec(P,k);let m=0,c=0,u=0;for(const i of cs){if(u||a[i]==null)u++;else if(a[i]>m){m=a[i];c++}}if(c>t||c+Math.min(u,P.hi-m)<t||!u&&c!=t){b(k);cs.forEach(i=>a[i]!=null&&b(i))}}},
  pos:(P,r,k)=>endp(P,+k.slice(1),k[0])},
 /* ====== CELL PUZZLES (m:'c') — every cell is light or dark ====== */
 /* -- Restrictions on dark cells */
@@ -134,12 +137,14 @@ part:{m:'e',gen:()=>({}),d:r=>`Walls split the grid into regions of ${r.p} cells
   P.sep.forEach((s,e)=>{if(a[e]==null)return;
    if(m){if(a[e]===1&&s.some(c=>c<P.N0&&!P.blk[c]&&sz[f(c)]<X))b(e);return} /* all the walls around a closed region that is too small */
    const c=s.find(x=>x<P.N0&&!P.blk[x]);if(c!=null&&sz[f(c)]>X&&a[e]===0)b(e)})})},border:1},
-sym:{m:'e',gen:()=>({}),d:()=>'Walls split the grid into regions that are invariant by point reflection.',
+sym:{m:'e',gen:()=>({}),d:()=>'Walls split the grid into regions that are invariant by point reflection, walls inside a region included.',
  chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b),ls={},us={};for(let i=0;i<P.N0;i++){(ls[L(i)]=ls[L(i)]||[]).push(i);const u=U(i);us[u]=(us[u]||0)+1}
   const k=p=>Math.round(p[0]*50)+','+Math.round(p[1]*50);for(const l in ls){const c=ls[l];if(us[U(c[0])]!=c.length)continue;let sx=0,sy=0;for(const i of c){sx+=P.px[i][0];sy+=P.px[i][1]}sx=2*sx/c.length;sy=2*sy/c.length;
-   const S=new Set(c.map(i=>k(P.px[i])));if(c.some(i=>!S.has(k([sx-P.px[i][0],sy-P.px[i][1]]))))c.forEach(i=>P.ce[i].forEach(e=>a[e]===1&&b(e)))}},border:1},
+   const S=new Set(c.map(i=>k(P.px[i])));if(c.some(i=>!S.has(k([sx-P.px[i][0],sy-P.px[i][1]])))){c.forEach(i=>P.ce[i].forEach(e=>a[e]===1&&b(e)));continue}
+   /* the walls inside the region must be symmetric too */
+   const mm=mmap(P);for(const i of c)for(const e of P.ce[i]){const s=P.sep[e],o=s[0]==i?s[1]:s[0];if(o>=P.N0||a[e]==null||L(o)!=L(i))continue;const m=mm.get(mkey([sx-P.mid[e][0],sy-P.mid[e][1]]));if(m!=null&&a[m]!=null&&a[m]!==a[e]){b(e);b(m)}}}},border:1},
 rect:{m:'e',gen:()=>({}),d:()=>'Walls split the grid into rectangles.',
- chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b),n=P.n,bx={};for(let i=0;i<P.N0;i++){const l=L(i),x=i%n,y=i/n|0,q=bx[l]||(bx[l]=[x,y,x,y,i]);q[0]=Math.min(q[0],x);q[1]=Math.min(q[1],y);q[2]=Math.max(q[2],x);q[3]=Math.max(q[3],y)}
+ chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b,1),n=P.n,bx={};for(let i=0;i<P.N0;i++){const l=L(i),x=i%n,y=i/n|0,q=bx[l]||(bx[l]=[x,y,x,y,i]);q[0]=Math.min(q[0],x);q[1]=Math.min(q[1],y);q[2]=Math.max(q[2],x);q[3]=Math.max(q[3],y)}
   for(const l in bx){const[x0,y0,x1,y1,i]=bx[l],u=U(i);let ok=1;for(let y=y0;y<=y1&&ok;y++)for(let x=x0;x<=x1;x++)if(U(y*n+x)!=u){ok=0;break}if(!ok)for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)P.ce[y*n+x].forEach(e=>a[e]===1&&b(e))}},border:1},
 /* -- Clues: walls around a cell, walls crossing a line */
 ecnt:{m:'e',d:()=>'Numbers count the walls around the cell.',
@@ -155,7 +160,7 @@ rsz:{m:'e',d:()=>'A number indicates the size of the region its cell is in, or 0
 rid:{m:'e',d:()=>'Cells with the same number are in the same region.',
  gen:(P,r,s)=>{const f=uf(P,s,v=>v!==1,1),O=P.N0,id={},o={};let c=0;for(let i=0;i<O;i++){const k=f(i);if(k==f(O))o[i]=0;else{if(!id[k])id[k]=++c;o[i]=id[k]}}return o},
  chk:(P,r,a,b)=>{const L=uf(P,a,v=>v===0,1),U=uf(P,a,v=>v!==1,1),O=P.N0,ks=Object.keys(r.c);for(const i of ks){const t=r.c[i];if(t?L(+i)==L(O):U(+i)!=U(O))b(i);for(const j of ks)if(+i<+j){const u=r.c[j];if(t!=u&&L(+i)==L(+j)||t==u&&t&&U(+i)!=U(+j)){b(i);b(j)}}}},pos:(P,r,k)=>P.px[k]},
-psz:{m:'e',d:()=>'Walls split the grid into regions; a number is the size of the region its cell is in.',
+psz:{m:'e',d:()=>'Walls split the grid into regions, which may also contain walls inside; a number is the size of the region its cell is in.',
  gen:(P,r,s)=>{const f=uf(P,s,v=>v!==1),z={},o={};for(let i=0;i<P.N0;i++)z[f(i)]=(z[f(i)]||0)+1;for(let i=0;i<P.N0;i++)o[i]=z[f(i)];return o},
  chk:(P,r,a,b)=>{const[L,U]=rgn(P,a,b),ls={},us={};for(let i=0;i<P.N0;i++){ls[L(i)]=(ls[L(i)]||0)+1;us[U(i)]=(us[U(i)]||0)+1}const by={};for(const k in r.c){const t=r.c[k],i=+k;if(ls[L(i)]>t||us[U(i)]<t)b(k);(by[L(i)]=by[L(i)]||[]).push(k)}
   for(const l in by)if(new Set(by[l].map(k=>r.c[k])).size>1)by[l].forEach(b)}, /* different numbers that are no longer separated */
@@ -203,9 +208,7 @@ const CONFLICTS=[
  ['redundant',   ['sym','rect'], 'a rectangle is always symmetric: rectangles are the stricter rule'],
  ['incompatible',['rect'],       'rectangles need a square grid',(rect,_,hx)=>hx],
  ['clash',       ['psz','ecnt'], 'both put numbers in cells'],
- ['redundant',   ['sym','nodead'],'regions never leave a wall ending abruptly'],
- ['redundant',   ['rect','nodead'],'regions never leave a wall ending abruptly'],
- ['redundant',   ['psz','nodead'],'regions never leave a wall ending abruptly'],
+ ['redundant',   ['rect','nodead'],'rectangles never leave a wall ending abruptly'],
 ];
 /* the first listed conflict of a spec, or null */
 function conflict(sp){const hx=sp.g!='s',f=t=>sp.rules.find(r=>r.t==t);
@@ -223,8 +226,8 @@ function newSpec0(){const m=pick(['n','c','e']),g=pick(['s','h','o']);let ts;
   if(fam=='loop'){const b=pick(['loops','one','nodead']);ts=[b,...sh([pick(b=='nodead'?['ecnt']:['ecnt','rsz','rid']),'cross']).slice(0,k)]}
   else if(fam=='part')ts=['part',...sh(['ecnt','cross']).slice(0,k),...(Math.random()<.35?['nodead']:[])];
   else if(fam=='nocl')ts=['nocl',...sh(['ecnt','cross']).slice(0,k)];
-  else if(fam=='psz')ts=['psz','cross'];
-  else{const x=sh(['ecnt','cross','psz']).slice(0,k);ts=[fam,...(x.includes('psz')?x.filter(t=>t!='ecnt'):x)]}}
+  else if(fam=='psz')ts=['psz','cross',...(Math.random()<.4?['nodead']:[])];
+  else{const x=sh(['ecnt','cross','psz']).slice(0,k);ts=[fam,...(x.includes('psz')?x.filter(t=>t!='ecnt'):x),...(fam=='sym'&&Math.random()<.4?['nodead']:[])]}}
  else if(m=='c'&&Math.random()<.2)ts=['hit','nt',...(g=='s'?['conI']:[])]; /* Hitori-like */
  else if(m=='n'&&Math.random()<.2)ts=['ssz','sum']; /* Fillomino-like */
  else{const pool=Object.keys(R).filter(t=>R[t].m.includes(m)&&t!='hit'&&t!='ssz');ts=sh(pool.slice()).slice(0,2+Math.random()*3|0);
@@ -296,21 +299,28 @@ function mkP(n,sp){const m=sp.m,E=m=='e',g=sp.g,P={n,m,hex:g!='s'},A=[...Array(n
   P.LE=P.L.map((l,li)=>{const d=P.Ld[li],end=(c,s)=>{const q=[P.px[c][0]+s*d[0]/2,P.px[c][1]+s*d[1]/2],ds=e=>Math.hypot(P.mid[e][0]-q[0],P.mid[e][1]-q[1]);return P.ce[c].reduce((m,e)=>ds(e)<ds(m)?e:m)};
    const o=[end(l[0],-1)];for(let i=0;i<l.length-1;i++)o.push(pe[l[i]+','+l[i+1]]);o.push(end(l[l.length-1],1));return o})}
  return P}
-function mkRegions(P,kind){const N=P.N0,n=P.n;let asg=Array(N).fill(-1);
+/* walls inside the regions (mirrored for 'sym'), only ones that dead-end and keep every region in one piece, so none when nodead is on */
+function inner(P,asg,w,cen,nod){if(nod)return w;const N=P.N0,O=P.N,mm=mmap(P),K=new Set(asg).size,inside=e=>{const[x,y]=P.sep[e];return y<N&&asg[x]==asg[y]},
+ mir=e=>{if(!cen)return e;const z=cen[asg[P.sep[e][0]]],m=P.mid[e],j=mm.get(mkey([2*z[0]-m[0],2*z[1]-m[1]]));return j!=null&&inside(j)?j:-1};
+ const v=w.slice(),one=()=>{const f=uf(P,v,x=>x===0),q=new Set;for(let i=0;i<N;i++)q.add(f(i));return q.size==K};
+ const cand=[];for(let e=0;e<O;e++)if(inside(e)&&mir(e)>=0)cand.push(e);sh(cand);
+ for(let t=1+Math.random()*(N/8)|0;t&&cand.length;){const e=cand.pop(),m=mir(e);if(v[e])continue;v[e]=v[m]=1;if(one())t--;else v[e]=v[m]=0}
+ return v}
+function mkRegions(P,kind,nod){const N=P.N0,n=P.n,cen=[];let asg=Array(N).fill(-1);
  if(kind=='rect'){let K=0;for(let s=0;s<N;s++){if(asg[s]>=0)continue;const x=s%n,y=s/n|0;let W=0;while(x+W<n&&asg[s+W]<0)W++;const w=1+(Math.random()*Math.min(W,5)|0);let h=1;while(y+h<n&&h<5&&[...Array(w).keys()].every(d=>asg[s+h*n+d]<0))h++;h=1+(Math.random()*h|0);
   for(let dy=0;dy<h;dy++)for(let dx=0;dx<w;dx++)asg[s+dy*n+dx]=K;K++}}
  else if(kind=='sym'){const key=p=>Math.round(p[0]*50)+','+Math.round(p[1]*50),kc=new Map(P.px.map((p,i)=>[key(p),i]));let K=0;
   for(const s of sh([...Array(N).keys()])){if(asg[s]>=0)continue;let cells=[s],z=P.px[s];
    if(Math.random()<.5){const ns=nb(n,s,4).filter(j=>asg[j]<0);if(ns.length){const d=pick(ns);cells=[s,d];z=[(P.px[s][0]+P.px[d][0])/2,(P.px[s][1]+P.px[d][1])/2]}}
-   cells.forEach(c=>asg[c]=K);const tg=2+Math.random()*7|0;
+   cells.forEach(c=>asg[c]=K);cen[K]=z;const tg=2+Math.random()*7|0;
    while(cells.length<tg){const cd=[];for(const c of cells)for(const j of nb(n,c,4))if(asg[j]<0){const m=kc.get(key([2*z[0]-P.px[j][0],2*z[1]-P.px[j][1]]));if(m!=null&&asg[m]<0)cd.push([j,m])}
     if(!cd.length)break;const[j,m]=pick(cd);asg[j]=K;cells.push(j);if(m!=j){asg[m]=K;cells.push(m)}}K++}}
  else{const K=Math.max(2,Math.round(N/(3+Math.random()*3)));sh([...Array(N).keys()]).slice(0,K).forEach((c,k)=>asg[c]=k);
   for(let left=N-K;left;left--){const cd=[];for(let i=0;i<N;i++)if(asg[i]<0)for(const j of nb(n,i,4))if(asg[j]>=0)cd.push([i,asg[j]]);const[i,k]=pick(cd);asg[i]=k}}
- return P.sep.map(([a,b])=>b==N||asg[a]!=asg[b]?1:0)}
+ const w=P.sep.map(([a,b])=>b==N||asg[a]!=asg[b]?1:0);return kind=='rect'?w:inner(P,asg,w,kind=='sym'?cen:null,nod)}
 function view(Q){const g=Array(Q.P.N).fill(null);Q.rules.forEach(r=>r.c={});Q.items.forEach((it,k)=>{if(Q.act.has(k))it.g!=null?g[it.g]=it.v:Q.rules[it.r].c[it.k]=it.v});Q.giv=g}
 function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x=>({t:x.t,p:x.p,c:{}})),pt=rules.find(r=>r.t=='part'),has=t=>rules.some(r=>r.t==t);let f;
- if(pt){const q=mkPart(P,pt.p);if(!q)return;f=q.f;P.blk=q.blk}else if(has('sym')||has('rect')||has('psz'))f=mkRegions(P,has('sym')?'sym':has('rect')?'rect':'rnd');else f=solve(P,rules,Array(P.N).fill(null),1,(n>7?1000:3000)*TS,1).first;
+ if(pt){const q=mkPart(P,pt.p);if(!q)return;f=q.f;P.blk=q.blk}else if(has('sym')||has('rect')||has('psz')){f=mkRegions(P,has('sym')?'sym':has('rect')?'rect':'rnd',has('nodead'));if(check(P,rules,f).size)return}else f=solve(P,rules,Array(P.N).fill(null),1,(n>7?1000:3000)*TS,1).first;
  if(!f||!pt&&spec.m!='n'&&f.reduce((x,y)=>x+y,0)<(spec.m=='e'?4:n))return;
  const items=f.map((v,i)=>({g:i,v}));if(pt)items.forEach(it=>{if(P.sep[it.g].some(c=>P.blk[c]))it.fix=1});
  if(rules.some(r=>R[r.t].border))items.forEach(it=>{if(P.sep[it.g][1]==P.N0)it.fix=1}); /* the border is a wall for these rules: draw it already */
@@ -323,7 +333,7 @@ function tryBuild(n,spec){const P=mkP(n,spec);CUR=P;const rules=spec.rules.map(x
 function make(n,spec){let Q;const g=sp=>{for(let t=0;t<2;t++){const q=tryBuild(n,sp);if(q)return q}};const t0=Date.now(),fb={m:'e',g:'s',rules:[{t:'nocl',p:null},{t:'ecnt',p:null}]};if(spec)Q=g(spec);while(!Q)Q=g(Date.now()-t0>6000*TS?fb:newSpec());return Q}
 </script><script>
 const $=s=>document.getElementById(s);
-let S,sel=-1;
+let S,sel=-1,rev=0;
 const cur=()=>S.p.map((v,i)=>S.giv[i]!=null?S.giv[i]:v);
 	function diff(){const H=S.H.length,x=Math.min(S.diff=='easy'?H:S.diff=='medium'?H>>1:0,S.M.length>>1),lim=Math.floor(S.P.N/2),act=new Set(S.H);let g=S.H.filter(k=>S.items[k].g!=null&&!S.items[k].fix).length,c=0;for(const k of S.M){if(c>=x)break;if(S.items[k].g!=null){if(g>=lim)continue;g++}act.add(k);c++}S.act=act;view(S)}
 const ln=(a,b,c,d,w=.08,k='#000')=>`<line x1=${a} y1=${b} x2=${c} y2=${d} stroke="${k}" stroke-width=${w} stroke-linecap=square pointer-events=none />`;
@@ -347,7 +357,7 @@ function draw(){const P=S.P,n=P.n,a=cur(),bd=check(P,S.rules,a),E=P.m=='e',o=[`<
  S.rules.forEach((r,ri)=>{for(const k in r.c){const[x,y,sm]=R[r.t].pos(P,r,k),e=bd.has(ri+'|'+k);let c=e?'red':'#000';tx(x,y+.02,r.c[k],c,sm==2?.24:sm?.3:.55)}});
  $('g').innerHTML=o.join('')+'</svg>'}
 function ctl(){const P=S.P;let h='';if(P.m=='n'){for(let d=1;d<=P.hi;d++)h+=`<button data-d=${d}>${d}</button>`;h+=`<button id=er>⌫</button><button id=nm class="${S.nm?'on':''}">✎</button><br>`}
- $('ctl').innerHTML=h+(S.done?'':`<button id=un ${S.hist.length?'':'disabled'}>↶</button><button id=re ${S.fut.length?'':'disabled'}>↷</button>`)}
+ $('ctl').innerHTML=h+(S.done?'':(P.m!='n'?`<button id=rev class="${rev?'on':''}" title="Reverse the toggle order">↔</button>`:'')+`<button id=un ${S.hist.length?'':'disabled'}>↶</button><button id=re ${S.fut.length?'':'disabled'}>↷</button>`)}
 function bot(){$('msg').textContent=S.done&&S.by?'Congratulations!':'';
 	$('bot').innerHTML=(S.shown||S.done?'<div id=rules><ul>'+S.rules.map(r=>`<li>${R[r.t].d(r,S.P)}</li>`).join('')+'</ul></div>':'')+(S.done?'<br/><button id=np2>New puzzle</button>':'');
  $('mb').innerHTML=`<br><button id=rv ${S.shown||S.done?'disabled':''}>Reveal rules</button><button id=ss ${S.done?'disabled':''}>Show solution</button><button id=rs>Restart</button><button id=np>New puzzle</button>`}
@@ -359,8 +369,8 @@ function upd(){const w=!S.done&&win();if(w){S.done=1;S.by=1}render();if(w)$('g')
 function erase(){if(S.done||sel<0||S.giv[sel]!=null||S.p[sel]==null&&!S.nt[sel].length)return;push();S.p[sel]=null;S.nt[sel]=[];upd()}
 function inp(d){if(S.done||sel<0||S.giv[sel]!=null)return;if(!S.nm)push();if(S.nm){if(S.p[sel]!=null)return;push();const t=S.nt[sel],k=t.indexOf(d);k<0?t.push(d):t.splice(k,1)}else{S.p[sel]=S.p[sel]==d?null:d;S.nt[sel]=[]}upd()}
 $('g').onclick=e=>{if(S.done)return;const t=e.target.closest('[data-i]');if(!t)return;const i=+t.dataset.i;if(S.giv[i]!=null)return;
- if(S.P.m=='n'){if(sel==i){S.nm^=1;ctl()}else sel=i;draw()}else{push();S.p[i]=S.p[i]==null?1:S.p[i]==1?0:null;upd()}};
-$('ctl').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.d)inp(+b.dataset.d);else if(b.id=='er')erase();else if(b.id=='nm'){S.nm^=1;ctl();draw()}
+ if(S.P.m=='n'){if(sel==i){S.nm^=1;ctl()}else sel=i;draw()}else{push();const o=rev?[0,1]:[1,0],k=o.indexOf(S.p[i]);S.p[i]=k<0?o[0]:k?null:o[1];upd()}};
+$('ctl').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;if(b.dataset.d)inp(+b.dataset.d);else if(b.id=='er')erase();else if(b.id=='rev'){rev^=1;ctl()}else if(b.id=='nm'){S.nm^=1;ctl();draw()}
  else if(b.id=='un'&&S.hist.length&&!S.done){S.fut.push(snap());load(S.hist.pop());upd()}else if(b.id=='re'&&S.fut.length&&!S.done){S.hist.push(snap());load(S.fut.pop());upd()}};
 $('mb').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
  if(b.id=='rv')S.shown=1;else if(b.id=='ss'){S.p=S.sol.slice();S.nt=S.nt.map(()=>[]);S.done=1;S.by=0;S.shown=1}
@@ -370,7 +380,7 @@ document.onkeydown=e=>{if(/^[1-9]$/.test(e.key))inp(+e.key);else if((e.key=='Bac
 $('df').onchange=()=>{S.diff=$('df').value;diff();render()};$('sz').onchange=()=>go(1);
 /* ---- background generation: a worker builds puzzles ahead of time, 2 are kept ready ---- */
 const BG=6;let W=null,nw=0,job=null,pool=[],jid=0;
-function wk(){if(W||nw)return W;try{W=new Worker(URL.createObjectURL(new Blob([$('lib').textContent+'\nonmessage=e=>{const{id,n,spec,ts}=e.data;TS=ts;const Q=make(n,spec);for(const k of["_nb","_pe","_ln","_mk","_st","_z"])delete Q.P[k];postMessage({id,Q})}'],{type:'text/javascript'})));
+function wk(){if(W||nw)return W;try{W=new Worker(URL.createObjectURL(new Blob([$('lib').textContent+'\nonmessage=e=>{const{id,n,spec,ts}=e.data;TS=ts;const Q=make(n,spec);for(const k of["_nb","_pe","_ln","_mk","_st","_z","_mm"])delete Q.P[k];postMessage({id,Q})}'],{type:'text/javascript'})));
  W.onmessage=e=>{if(!job||e.data.id!=job.id)return;const j=job;job=null;j.cb(e.data.Q);fill()};
  W.onerror=()=>{nw=1;W=null;const j=job;job=null;if(j&&!j.bg)run(j)}}catch(e){nw=1;W=null}return W}
 const post=j=>{job=j;W.postMessage({id:j.id,n:j.n,spec:j.spec,ts:j.ts})};
