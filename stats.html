@@ -18,6 +18,7 @@ th,td{border:1px solid #999;padding:3px 7px;text-align:left;white-space:nowrap}
 td.n{text-align:right}th{background:#c4c1c3;position:sticky;top:0}
 tr.f td{background:#f6d5d5}
 h2{font-size:16px;margin:14px 0 4px}
+th.s{cursor:pointer;user-select:none}th.s:hover{background:#b3b0b2}
 </style></head><body>
 <div>
 <label>Workers <input id=pw type=number min=1 max=64 value=4></label>
@@ -28,38 +29,45 @@ h2{font-size:16px;margin:14px 0 4px}
 </div>
 <div id=st></div>
 <h2>Rule usage (all attempts so far)</h2>
+<label><input type=checkbox id=bg checked> Split by grid type</label>
 <div class=w><table id=sum></table></div>
 <h2>Attempts</h2>
-<div class=w><table id=tb><thead><tr>
-<th>#<th>Size<th>Grid<th>Type<th>Rules<th>OK<th>ms
-<th>Cell numbers<th>Light<th>Dark<th>Edges on<th>Edges off<th>Side clues<th>Region clues<th>Other cell clues<th>Total
-</tr></thead><tbody></tbody></table></div>
+<div class=w><table id=tb><thead><tr id=hd></tr></thead><tbody></tbody></table></div>
 <script>
 const $=s=>document.getElementById(s);
 const GRID={s:'squares',h:'hex cells, hex board',o:'hex cells, rectangle board'},TYPE={n:'numbers',c:'cells',e:'edges'};
 const CK=['num','light','dark','on','off','side','region','other'];
+const CL=['Cell numbers','Light','Dark','Edges on','Edges off','Side clues','Region clues','Other cell clues'];
 let workers=[],queue=[],running=0,total=0,done=0,seq=0,jid=0;
-const rows=[],busy=new Map();
+const rows=[];let sortKey='id',sortDir=1;
 const ruleName=r=>r.t+(r.p==null?'':'('+(typeof r.p=='object'?Object.entries(r.p).map(([k,v])=>k+'='+v).join(','):r.p)+')');
+/* attempts table: columns, and which ones can be sorted */
+const COLS=[['id','#',1],['n','Size'],['g','Grid',1],['m','Type',1],['rs','Rules',1],['res','OK',1],['ms','ms'],...CK.map((k,i)=>[k,CL[i]]),['tot','Total']];
+const SORT={id:r=>r.id,g:r=>GRID[r.g],m:r=>TYPE[r.m],rs:r=>r.rs,res:r=>r.res};
+function head(){$('hd').innerHTML=COLS.map(([k,t,s])=>s?`<th class=s data-k=${k}>${t}${sortKey==k?(sortDir>0?' ▲':' ▼'):''}</th>`:`<th>${t}</th>`).join('')}
+$('hd').onclick=e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;if(sortKey==k)sortDir=-sortDir;else{sortKey=k;sortDir=1}head();resort()};
+function resort(){const f=SORT[sortKey],tb=$('tb').tBodies[0];
+ [...rows].sort((a,b)=>{const x=f(a),y=f(b);return(x<y?-1:x>y?1:0)*sortDir||a.id-b.id}).forEach(r=>tb.appendChild(r.tr))}
 function addRow(d){
- const s=d.stat,sp=s.spec,c=s.clues,row={id:++seq,n:s.n,g:sp.g,m:sp.m,rules:sp.rules,ok:s.ok,ms:s.ms,c};rows.push(row);
- const tr=document.createElement('tr');if(!s.ok)tr.className='f';
- const cells=[row.id,s.n,GRID[sp.g],TYPE[sp.m],sp.rules.map(ruleName).join(', '),s.ok?'yes':(s.err?'error':'no'),s.ms];
+ const s=d.stat,sp=s.spec,c=s.clues,rules=sp.rules.map(ruleName).sort(),
+  row={id:++seq,n:s.n,g:sp.g,m:sp.m,rules:sp.rules,rs:rules.join(', '),ok:s.ok,res:s.ok?'yes':(s.err?'error':'no'),ms:s.ms,c};rows.push(row);
+ const tr=row.tr=document.createElement('tr');if(!s.ok)tr.className='f';
+ const cells=[row.id,s.n,GRID[sp.g],TYPE[sp.m],row.rs,row.res,s.ms];
  let h=cells.map((x,i)=>`<td${i==0||i==1||i==6?' class=n':''}>${x}</td>`).join('');
  h+=CK.map(k=>`<td class=n>${c?c[k]:''}</td>`).join('')+`<td class=n>${c?CK.reduce((a,k)=>a+c[k],0):''}</td>`;
- tr.innerHTML=h;$('tb').tBodies[0].appendChild(tr);summary()}
+ tr.innerHTML=h;resort();summary()}
+/* rule usage: one row per rule variant (and per grid type if enabled), with the average clues of the successful puzzles that use it */
 function summary(){
- const m={};
- for(const r of rows)for(const x of r.rules){const k=r.g+'|'+ruleName(x),e=m[k]||(m[k]={g:r.g,name:ruleName(x),n:0,ok:0});e.n++;if(r.ok)e.ok++}
+ const sg=$('bg').checked,m={},fx=x=>x?x.toFixed(1):'-';
+ for(const r of rows)for(const x of r.rules){const nm=ruleName(x),k=(sg?r.g+'|':'')+nm,
+   e=m[k]||(m[k]={g:r.g,name:nm,n:0,ok:0,s:Array(CK.length).fill(0)});e.n++;
+  if(r.ok){e.ok++;CK.forEach((q,i)=>e.s[i]+=r.c[q])}}
  const ks=Object.keys(m).sort((a,b)=>m[b].n-m[a].n||(m[a].name<m[b].name?-1:1));
- let h='<tr><th>Grid<th>Rule<th>Attempts<th>Successful<th>Success rate</tr>';
- for(const k of ks){const e=m[k];
-  h+=`<tr><td>${GRID[e.g]}<td>${e.name}<td class=n>${e.n}<td class=n>${e.ok}<td class=n>${(100*e.ok/e.n).toFixed(0)}%</tr>`}
- const ok=rows.filter(r=>r.ok);
- if(ok.length){h+=`<tr><th colspan=5>Average clues per successful puzzle, by puzzle type</tr>`;
-  for(const t of['n','c','e']){const q=ok.filter(r=>r.m==t);if(!q.length)continue;
-   h+=`<tr><td colspan=2>${TYPE[t]} (${q.length})<td colspan=3>${CK.map(k=>{const a=q.reduce((x,r)=>x+r.c[k],0)/q.length;return a?k+' '+a.toFixed(1):''}).filter(Boolean).join(', ')}</tr>`}}
+ let h='<tr>'+(sg?'<th>Grid':'')+'<th>Rule<th>Attempts<th>Successful<th>Success rate'+CL.map(t=>'<th>Avg '+t.toLowerCase()).join('')+'<th>Avg total</tr>';
+ for(const k of ks){const e=m[k],av=e.s.map(v=>e.ok?v/e.ok:0);
+  h+='<tr>'+(sg?`<td>${GRID[e.g]}`:'')+`<td>${e.name}<td class=n>${e.n}<td class=n>${e.ok}<td class=n>${(100*e.ok/e.n).toFixed(0)}%`+av.map(v=>`<td class=n>${fx(v)}`).join('')+`<td class=n>${fx(av.reduce((a,b)=>a+b,0))}</tr>`}
  $('sum').innerHTML=h}
+$('bg').onchange=summary;head();summary();
 function status(msg){$('st').textContent=msg||`${done}/${total} done, ${rows.filter(r=>r.ok).length} successful of ${rows.length} attempts in total`}
 function dispatch(w){
  if(!queue.length){running--;if(!running)finish();return}
